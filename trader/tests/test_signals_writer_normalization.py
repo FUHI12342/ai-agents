@@ -12,7 +12,7 @@ import pytest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from trader.reports.signals_writer import normalize_for_json, compute_params_hash
+from trader.signals_writer import normalize_for_json, compute_params_hash
 
 
 class TestNormalizeForJson:
