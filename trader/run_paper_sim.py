@@ -6,11 +6,14 @@ import json
 import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from pathlib import Path
 import pandas as pd
 
 from trader.paper_engine import PaperState, simulate_ma_cross, simulate_strategy
 from trader.strategies import registry
 from trader.config import REPORTS_DIR
+from trader.signals_writer import build_signal_envelope_v1, write_signals_latest
+from trader.signals_chart import render_signals_chart
 
 try:
     import ccxt  # type: ignore
@@ -193,6 +196,7 @@ def main() -> int:
                 slippage_bps=args.slippage_bps,
                 symbol=sym,
             )
+            last_strategy_result = None  # MA cross doesn't return strategy result
         else:
             # Use strategy-based simulation
             # Convert OHLCV data to DataFrame for strategy resolution
@@ -222,7 +226,7 @@ def main() -> int:
             # Store strategy ID for metadata
             strategy._strategy_id = strategy_id or 'bb_squeeze'
             
-            state, new_trades, equity_curve = simulate_strategy(
+            state, new_trades, equity_curve, last_strategy_result = simulate_strategy(
                 data,
                 state,
                 strategy,
@@ -275,6 +279,75 @@ def main() -> int:
         summary_lines.append(f"[{sym}] timeframe={args.timeframe} candles={len(data)} last={_iso(data[-1][0]) if data else '(none)'}")
         summary_lines.append(f"- equity_jpy: {equity_jpy:,.2f}  return: {ret_pct:,.2f}%  maxDD: {state.max_drawdown_pct:,.2f}%")
         summary_lines.append(f"- cash_quote: {state.cash_quote:,.6f}  pos_base: {state.pos_base:,.6f}  new_trades: {state.trades_total - before_trades_total}")
+        
+        # Generate signals output if we have a strategy result
+        if last_strategy_result is not None:
+            try:
+                # Build run ID
+                timestamp_str = datetime.now().strftime("%Y%m%dT%H%M%S%z")
+                run_id = f"paper_sim|{sym}|{args.timeframe}|{timestamp_str}"
+                
+                # Get strategy info
+                actual_strategy_id = getattr(strategy, '_strategy_id', strategy_id or 'bb_squeeze')
+                strategy_name = getattr(strategy, '__class__', type(strategy)).__name__
+                if hasattr(strategy, 'name'):
+                    strategy_name = strategy.name
+                elif strategy_name.endswith('Strategy'):
+                    strategy_name = strategy_name[:-8]  # Remove 'Strategy' suffix
+                
+                # Use df_for_strategy if available, otherwise create minimal df
+                df_to_use = df_for_strategy if 'df_for_strategy' in locals() else pd.DataFrame([
+                    {
+                        'timestamp': row[0],
+                        'open': row[1],
+                        'high': row[2],
+                        'low': row[3],
+                        'close': row[4],
+                        'volume': row[5] if len(row) > 5 else 0.0
+                    }
+                    for row in data
+                ])
+                
+                # Build envelope
+                envelope = build_signal_envelope_v1(
+                    symbol=sym,
+                    timeframe=args.timeframe,
+                    exchange="binance",
+                    df=df_to_use,
+                    strategy_id=actual_strategy_id,
+                    strategy_name=strategy_name,
+                    strategy_version="1",
+                    strategy_params=strategy_params if 'strategy_params' in locals() else {},
+                    strategy_result=last_strategy_result,
+                    reports_dir=Path(out_dir),
+                    run_id=run_id,
+                    env={
+                        "trader_strategy_id": actual_strategy_id,
+                        "trader_signal_only": False,
+                    }
+                )
+                
+                # Write signals JSON
+                signals_json_path = write_signals_latest(
+                    envelope=envelope,
+                    reports_dir=Path(out_dir)
+                )
+                
+                # Render signals chart
+                signals_chart_path = render_signals_chart(
+                    df=df_to_use,
+                    envelope=envelope,
+                    out_path=Path(out_dir) / "signals_chart_latest.png"
+                )
+                
+                summary_lines.append(f"- signals json  : {signals_json_path}")
+                summary_lines.append(f"- signals chart : {signals_chart_path}")
+                
+            except Exception as e:
+                # Don't fail the entire simulation if signals generation fails
+                print(f"Warning: Failed to generate signals output: {e}")
+                summary_lines.append(f"- signals error : {str(e)}")
+        
         summary_lines.append("")
 
     # write outputs

@@ -10,7 +10,7 @@ from typing import Dict, Optional
 
 import pandas as pd
 
-from trader.config import DATA_DIR
+from trader.config import DATA_DIR, REPORTS_DIR
 from trader.ml.labels import detect_pivot_lows, detect_rebound_signals
 from trader.ml.viz import plot_signals
 
@@ -36,23 +36,13 @@ def resolve_csv_path(cli_path: Optional[str]) -> Path:
 def resolve_out_png_path(cli_out: Optional[str]) -> Path:
     if cli_out:
         return Path(cli_out)
-    if os.getenv("TRADER_REPORTS_DIR"):
-        return Path(os.getenv("TRADER_REPORTS_DIR")) / "signals_chart_latest.png"
-    default_dev = Path(r"D:\ai-data\trader-dev\reports\signals_chart_latest.png")
-    if default_dev.parent.exists():
-        return default_dev
-    return Path("reports") / "signals_chart_latest.png"
+    return REPORTS_DIR / "signals_chart_latest.png"
 
 
 def resolve_out_json_path(cli_out: Optional[str]) -> Path:
     if cli_out:
         return Path(cli_out)
-    if os.getenv("TRADER_REPORTS_DIR"):
-        return Path(os.getenv("TRADER_REPORTS_DIR")) / "signals_latest.json"
-    default_dev = Path(r"D:\ai-data\trader-dev\reports\signals_latest.json")
-    if default_dev.parent.exists():
-        return default_dev
-    return Path("reports") / "signals_latest.json"
+    return REPORTS_DIR / "signals_latest.json"
 
 
 def load_df(csv_path: Path) -> pd.DataFrame:

@@ -184,17 +184,17 @@ def simulate_strategy(
     slippage_bps: float,
     symbol: str,
     strategy_params: Optional[Dict[str, Any]] = None,
-) -> Tuple[PaperState, List[Dict[str, Any]], List[Tuple[int, float]]]:
+) -> Tuple[PaperState, List[Dict[str, Any]], List[Tuple[int, float]], Optional[Any]]:
     """
     Generic strategy-based paper simulation.
     
     Uses any strategy that implements the Strategy protocol to generate signals,
     then executes trades based on those signals.
     
-    Returns: (updated_state, new_trades, equity_curve_ts_quote)
+    Returns: (updated_state, new_trades, equity_curve_ts_quote, last_strategy_result)
     """
     if not ohlcv:
-        return state, [], []
+        return state, [], [], None
     
     risk_pct = max(0.0, min(float(risk_pct), 1.0))
     fee_rate = max(0.0, float(fee_rate))
@@ -203,10 +203,8 @@ def simulate_strategy(
 
     new_trades: List[Dict[str, Any]] = []
     equity_curve: List[Tuple[int, float]] = []
-
-    def mark_equity(close_price: float) -> float:
-        return state.cash_quote + state.pos_base * close_price
-
+    last_strategy_result = None
+    
     # Convert OHLCV sequence to DataFrame for strategy
     data = []
     for ts, o, h, l, c, v in ohlcv:
@@ -220,6 +218,9 @@ def simulate_strategy(
         })
     
     df = pd.DataFrame(data)
+    
+    def mark_equity(close_price: float) -> float:
+        return state.cash_quote + state.pos_base * close_price
     
     # Process each candle
     for i, (ts, o, h, l, c, v) in enumerate(ohlcv):
@@ -237,6 +238,9 @@ def simulate_strategy(
             signal = result.signal
             reasons = result.meta.get('reasons', [])
             
+            # Store the last strategy result for signals output
+            last_strategy_result = result
+            
             # Store strategy metadata for potential use in signals output
             strategy_meta = {
                 'strategy_result': result,
@@ -249,6 +253,15 @@ def simulate_strategy(
             signal = 0
             reasons = [f"strategy_error: {str(e)}"]
             strategy_meta = {'error': str(e)}
+            # Create a dummy result for signals output
+            from trader.strategies.base import StrategyResult
+            last_strategy_result = StrategyResult(
+                signal=0,
+                entry=None,
+                stop=None,
+                confidence=0.0,
+                meta={'reasons': reasons, 'error': str(e)}
+            )
         
         reason = ""
         
@@ -327,4 +340,4 @@ def simulate_strategy(
 
         state.last_ts = ts
 
-    return state, new_trades, equity_curve
+    return state, new_trades, equity_curve, last_strategy_result
