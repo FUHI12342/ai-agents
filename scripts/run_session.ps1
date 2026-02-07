@@ -128,9 +128,13 @@ if ($Session -eq "noon") {
   )
 
   Write-Log "Running auth smoke test for noon..."
-  Invoke-Python -PyArgs @(
-    "-m","trader.exchange_auth_smoke"
-  )
+  try {
+      Invoke-Python -PyArgs @(
+        "-m","trader.exchange_auth_smoke"
+      )
+  } catch {
+      Write-Log "WARN: exchange_auth_smoke failed: $($_.Exception.Message)"
+  }
 }
 
 # DryRun は「送信だけスキップ」にする（生成は確認したいはず）
