@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -47,6 +48,55 @@ def _parse_srt(path: Path) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Audio duration helpers
+# ---------------------------------------------------------------------------
+
+def _wav_duration(path: Path) -> float:
+    """Get WAV duration via ffprobe if available, else stdlib wave."""
+    if shutil.which("ffprobe"):
+        proc = subprocess.run(
+            [
+                "ffprobe", "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            try:
+                return float(proc.stdout.strip())
+            except ValueError:
+                pass
+    # Fallback: stdlib wave
+    with wave.open(str(path), "rb") as wf:
+        return wf.getnframes() / wf.getframerate()
+
+
+def _retime_entries(
+    entries: list[dict], total_duration: float
+) -> list[dict]:
+    """Redistribute subtitle timings proportionally by text length."""
+    if not entries:
+        return []
+    total_len = sum(len(e["text"]) for e in entries)
+    if total_len == 0:
+        per = total_duration / len(entries)
+        return [
+            {"start": i * per, "end": (i + 1) * per, "text": e["text"]}
+            for i, e in enumerate(entries)
+        ]
+    cursor = 0.0
+    result = []
+    for e in entries:
+        share = (len(e["text"]) / total_len) * total_duration
+        result.append({"start": cursor, "end": cursor + share, "text": e["text"]})
+        cursor += share
+    return result
+
+
+# ---------------------------------------------------------------------------
 # ffmpeg helpers
 # ---------------------------------------------------------------------------
 
@@ -80,52 +130,102 @@ def _font_opt() -> str:
     return f"fontfile='{escaped}':"
 
 
-def _build_v0_cmd(
-    title: str,
-    srt_path: Path,
-    output_path: Path,
-) -> tuple[list[str], float]:
-    """Build ffmpeg command list and total duration for one variant."""
-    entries = _parse_srt(srt_path)
-    duration = max(e["end"] for e in entries) if entries else 6.0
-
-    w, h, fps = DEFAULTS["width"], DEFAULTS["height"], DEFAULTS["fps"]
-    fo = _font_opt()
-
-    # Static title near top
+def _drawtext_filters(
+    title: str, entries: list[dict], font_prefix: str
+) -> str:
+    """Build drawtext filter chain: static title + timed subtitles."""
     filters = [
-        f"drawtext={fo}text='{_esc(title)}'"
+        f"drawtext={font_prefix}text='{_esc(title)}'"
         f":fontcolor=white:fontsize=48:x=(w-text_w)/2:y=150",
     ]
-    # Timed subtitle lines near bottom
     for e in entries:
         filters.append(
-            f"drawtext={fo}text='{_esc(e['text'])}'"
+            f"drawtext={font_prefix}text='{_esc(e['text'])}'"
             f":fontcolor=yellow:fontsize=36"
             f":x=(w-text_w)/2:y=h-300"
             f":enable='between(t,{e['start']:.2f},{e['end']:.2f})'"
         )
+    return ",".join(filters)
+
+
+def _build_v0_cmd(
+    title: str,
+    srt_path: Path,
+    output_path: Path,
+) -> tuple[list[str], float, bool]:
+    """Build ffmpeg command for v0 (silent audio). Returns (cmd, duration, audio_muxed)."""
+    entries = _parse_srt(srt_path)
+    duration = max(e["end"] for e in entries) if entries else 6.0
+
+    w, h, fps = DEFAULTS["width"], DEFAULTS["height"], DEFAULTS["fps"]
+    vf = _drawtext_filters(title, entries, _font_opt())
 
     cmd = [
         "ffmpeg", "-y",
         "-f", "lavfi", "-i", f"color=c=black:s={w}x{h}:d={duration}:r={fps}",
         "-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono",
-        "-vf", ",".join(filters),
+        "-vf", vf,
         "-c:v", "libx264", "-preset", "ultrafast",
         "-c:a", "aac",
         "-shortest", "-t", str(duration),
         str(output_path),
     ]
-    return cmd, duration
+    return cmd, duration, False
 
 
-def _render_one(variant_plan: dict, title: str) -> dict:
+def _build_v1_cmd(
+    title: str,
+    srt_path: Path,
+    wav_path: Path,
+    output_path: Path,
+) -> tuple[list[str], float, bool]:
+    """Build ffmpeg command for v1 (real audio + retimed captions).
+    Returns (cmd, duration, audio_muxed)."""
+    audio_duration = _wav_duration(wav_path)
+    entries = _retime_entries(_parse_srt(srt_path), audio_duration)
+
+    w, h, fps = DEFAULTS["width"], DEFAULTS["height"], DEFAULTS["fps"]
+    vf = _drawtext_filters(title, entries, _font_opt())
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "lavfi", "-i",
+        f"color=c=black:s={w}x{h}:d={audio_duration}:r={fps}",
+        "-i", str(wav_path),
+        "-vf", vf,
+        "-c:v", "libx264", "-preset", "ultrafast",
+        "-c:a", "aac",
+        "-shortest", "-t", str(audio_duration),
+        str(output_path),
+    ]
+    return cmd, audio_duration, True
+
+
+# ---------------------------------------------------------------------------
+# Per-variant renderer
+# ---------------------------------------------------------------------------
+
+def _render_one(variant_plan: dict, title: str, mode: str) -> dict:
     """Run ffmpeg for a single variant; return result dict."""
     srt_path = Path(variant_plan["inputs"]["captions_srt"])
     output_path = Path(variant_plan["outputs"]["video"])
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    cmd, duration = _build_v0_cmd(title, srt_path, output_path)
+    wav_path = Path(variant_plan["inputs"].get(
+        "voiceover_wav",
+        srt_path.parent / "voiceover.wav",
+    ))
+
+    # v1 with audio available → mux real audio + retimed captions
+    # v1 without audio or v0 → silent audio
+    if mode == "v1" and wav_path.exists():
+        cmd, duration, audio_muxed = _build_v1_cmd(
+            title, srt_path, wav_path, output_path,
+        )
+    else:
+        cmd, duration, audio_muxed = _build_v0_cmd(
+            title, srt_path, output_path,
+        )
 
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
@@ -133,6 +233,7 @@ def _render_one(variant_plan: dict, title: str) -> dict:
         return {
             "id": variant_plan["id"],
             "status": "error",
+            "audio_muxed": False,
             "error": snippet,
         }
 
@@ -140,6 +241,7 @@ def _render_one(variant_plan: dict, title: str) -> dict:
         "id": variant_plan["id"],
         "video": str(output_path),
         "duration_s": duration,
+        "audio_muxed": audio_muxed,
         "status": "rendered",
     }
 
@@ -157,6 +259,7 @@ def _build_plan(variants: list[dict], platform: str) -> dict:
             "id": vid,
             "inputs": {
                 "voiceover": f"{ad}/voiceover.txt",
+                "voiceover_wav": f"{ad}/voiceover.wav",
                 "captions_srt": f"{ad}/captions.srt",
                 "on_screen_text": f"{ad}/on_screen_text.txt",
             },
@@ -203,11 +306,11 @@ def run_render(
         print(f"render plan written to {PLAN_FILE}")
         return PLAN_FILE
 
-    # --- mode v0: actually generate mp4 ---
+    # --- mode v0/v1: actually generate mp4 ---
     if not shutil.which("ffmpeg"):
         result = {
             "stage": "render",
-            "mode": "v0",
+            "mode": mode,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "ffmpeg_available": False,
             "variants": [],
@@ -227,11 +330,11 @@ def run_render(
 
     rendered = []
     for pv in plan["variants"]:
-        rendered.append(_render_one(pv, title_map.get(pv["id"], "")))
+        rendered.append(_render_one(pv, title_map.get(pv["id"], ""), mode))
 
     result = {
         "stage": "render",
-        "mode": "v0",
+        "mode": mode,
         "dry_run": False,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "ffmpeg_available": True,
@@ -241,6 +344,6 @@ def run_render(
     RESULT_FILE.write_text(json.dumps(result, indent=2))
 
     ok = sum(1 for r in rendered if r["status"] == "rendered")
-    print(f"render_v0 complete: {ok}/{len(rendered)} variants rendered")
+    print(f"render_{mode} complete: {ok}/{len(rendered)} variants rendered")
     print(f"result written to {RESULT_FILE}")
     return RESULT_FILE

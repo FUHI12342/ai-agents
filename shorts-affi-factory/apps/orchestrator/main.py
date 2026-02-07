@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=["trends", "script", "assets", "render", "upload", "all"],
+        choices=["trends", "script", "assets", "tts", "render", "upload", "all"],
         required=True,
         help="Pipeline stage to run",
     )
@@ -34,9 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--mode",
-        choices=["plan", "v0"],
+        choices=["plan", "v0", "v1"],
         default="plan",
-        help="Render mode: plan (write plan only) or v0 (generate mp4 via ffmpeg)",
+        help="Render mode: plan | v0 (silent mp4) | v1 (mux voiceover audio + retimed captions)",
     )
     return parser
 
@@ -56,6 +56,10 @@ def main(argv: list[str] | None = None) -> None:
         from apps.orchestrator.stages.assets import run_assets
 
         run_assets(dry_run=args.dry_run, platform=args.platform, lang=args.lang)
+    elif args.stage == "tts":
+        from apps.orchestrator.stages.tts import run_tts
+
+        run_tts(dry_run=args.dry_run, platform=args.platform, lang=args.lang)
     elif args.stage == "render":
         from apps.orchestrator.stages.render import run_render
 
