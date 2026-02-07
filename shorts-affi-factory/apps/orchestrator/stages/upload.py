@@ -21,6 +21,8 @@ def run_upload(*, dry_run: bool) -> Path:
             "trends": "data/out/trends.json",
             "script": "data/out/script.json",
             "assets_index": "data/out/assets_index.json",
+            "render_plan": "data/out/render_plan.json",
+            "render_result": "data/out/render_result.json",
         },
     }
 

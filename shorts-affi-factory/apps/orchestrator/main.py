@@ -10,7 +10,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stage",
-        choices=["trends", "script", "assets", "upload", "all"],
+        choices=["trends", "script", "assets", "render", "upload", "all"],
         required=True,
         help="Pipeline stage to run",
     )
@@ -32,6 +32,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="ja",
         help="Script language (default: ja)",
     )
+    parser.add_argument(
+        "--mode",
+        choices=["plan", "v0"],
+        default="plan",
+        help="Render mode: plan (write plan only) or v0 (generate mp4 via ffmpeg)",
+    )
     return parser
 
 
@@ -50,6 +56,10 @@ def main(argv: list[str] | None = None) -> None:
         from apps.orchestrator.stages.assets import run_assets
 
         run_assets(dry_run=args.dry_run, platform=args.platform, lang=args.lang)
+    elif args.stage == "render":
+        from apps.orchestrator.stages.render import run_render
+
+        run_render(dry_run=args.dry_run, platform=args.platform, mode=args.mode)
     elif args.stage == "upload":
         from apps.orchestrator.stages.upload import run_upload
 
@@ -57,7 +67,12 @@ def main(argv: list[str] | None = None) -> None:
     elif args.stage == "all":
         from apps.orchestrator.stages.all import run_all
 
-        run_all(dry_run=args.dry_run, platform=args.platform, lang=args.lang)
+        run_all(
+            dry_run=args.dry_run,
+            platform=args.platform,
+            lang=args.lang,
+            mode=args.mode,
+        )
 
 
 if __name__ == "__main__":
