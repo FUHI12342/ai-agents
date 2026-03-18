@@ -1,0 +1,82 @@
+flowchart TD
+    START(["System Start"]) --> INIT["Init config"]
+    INIT --> KILLCHECK{"KILL_SWITCH?"}
+    KILLCHECK -->|Yes| HALTED["Trading Halted"]
+    KILLCHECK -->|No| DATA
+
+    DATA["Data Update"] --> CHECK{"Success?"}
+    CHECK -->|No| RETRY["Retry x3"]
+    RETRY --> CHECK
+    CHECK -->|Yes| STRAT
+
+    STRAT["Strategy Calc"]
+
+    STRAT --> MA_S["MA Cross"]
+    STRAT --> MACD_S["MACD + RSI"]
+    STRAT --> BB_S["BB + RSI + ADX"]
+    STRAT --> DM_S["Dual Momentum"]
+    STRAT --> ATR_S["ATR Breakout"]
+    STRAT --> LGB_S["LightGBM GPU"]
+
+    MA_S & MACD_S & BB_S & DM_S & ATR_S & LGB_S --> VOTE
+
+    VOTE["Ensemble Vote"]
+
+    VOTE --> SIGNAL{"Signal?"}
+    SIGNAL -->|BUY 2+| BUY_PATH["BUY Signal"]
+    SIGNAL -->|SELL 2+| SELL_PATH["SELL Signal"]
+    SIGNAL -->|No consensus| WAIT["Wait next candle"]
+
+    BUY_PATH & SELL_PATH --> RISK_CHECK
+
+    RISK_CHECK["Risk Check"]
+
+    RISK_CHECK --> DAILY{"Daily Loss OK?"}
+    DAILY -->|Exceeded| HALT["Trading Halt"]
+    DAILY -->|OK| POSSIZE
+
+    POSSIZE{"Position Size OK?"}
+    POSSIZE -->|Exceeded| HALT
+    POSSIZE -->|OK| SPREAD
+
+    SPREAD{"Spread OK?"}
+    SPREAD -->|Too wide| WAIT
+    SPREAD -->|OK| CONSEC
+
+    CONSEC{"3 consec losses?"}
+    CONSEC -->|Yes| HALT
+    CONSEC -->|OK| MODE
+
+    MODE{"Trading Mode"}
+    MODE -->|paper| PAPER_EXEC["Paper Broker"]
+    MODE -->|testnet| TEST_EXEC["Testnet"]
+    MODE -->|live| APPROVE_CHECK
+    MODE -->|pause| WAIT
+
+    APPROVE_CHECK{"Approval needed?"}
+    APPROVE_CHECK -->|No| BROKER_SEL
+    APPROVE_CHECK -->|Yes| SHANON_A["SHANON Approval"]
+    SHANON_A -->|Approved| BROKER_SEL
+    SHANON_A -->|Rejected| WAIT
+
+    BROKER_SEL{"Broker Select"}
+    BROKER_SEL -->|Crypto| BINANCE_B["Binance/bitFlyer"]
+    BROKER_SEL -->|JP Stock| KABU_B["kabuStation"]
+    BROKER_SEL -->|US Stock| US_B["moomoo/Alpaca"]
+
+    PAPER_EXEC & BINANCE_B & TEST_EXEC & KABU_B & US_B --> LOG
+
+    LOG["Ledger CSV"] --> REPORT["Daily Report"]
+    REPORT --> API_UPDATE["API Update"]
+    API_UPDATE --> WAIT
+
+    WAIT --> DATA
+
+    HALT --> NOTIFY["Alert Email"]
+    NOTIFY --> WAIT
+
+    style START fill:#2d5a27,color:#fff
+    style HALTED fill:#5a2727,color:#fff
+    style HALT fill:#5a2727,color:#fff
+    style VOTE fill:#2d3a5a,color:#fff
+    style SHANON_A fill:#3a2d5a,color:#fff

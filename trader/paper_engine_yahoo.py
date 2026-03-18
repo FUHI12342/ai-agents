@@ -11,7 +11,7 @@ from .yahoo_symbols import symbol_to_yahoo_file_stem
 OHLCV = Tuple[int, float, float, float, float, float]
 
 
-def load_yahoo_ohlcv(symbol: str, data_dir: Path = Path(r"D:\ai-data\trader\data")) -> List[OHLCV]:
+def load_yahoo_ohlcv(symbol: str, data_dir: Path = Path(r"C:\ai-data\trader\data")) -> List[OHLCV]:
     """
     Load Yahoo Finance daily CSV and convert to OHLCV list.
     Assumes CSV format: Date,Open,High,Low,Close,Adj Close,Volume
@@ -83,7 +83,7 @@ def simulate_ma_cross_yahoo(
     risk_pct: float,
     fee_rate: float = 0.001,
     slippage_bps: float = 10.0,
-    data_dir: Path = Path(r"D:\ai-data\trader\data"),
+    data_dir: Path = Path(r"C:\ai-data\trader\data"),
 ) -> Tuple[PaperState, List[Dict[str, Any]], List[Tuple[int, float]]]:
     """
     Wrapper for simulate_ma_cross using Yahoo data.

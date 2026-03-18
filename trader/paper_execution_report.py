@@ -52,7 +52,7 @@ def determine_next_action(current_signal, prev_diff, has_position):
 
 def main() -> int:
     p = argparse.ArgumentParser(description="Generate paper execution summary")
-    p.add_argument("--state-file", default=r"D:\ai-data\paper_state.json")
+    p.add_argument("--state-file", default=r"C:\ai-data\paper_state.json")
     p.add_argument("--symbols", default="BTCUSDT")
     p.add_argument("--ma-short", type=int, default=20)
     p.add_argument("--ma-long", type=int, default=100)

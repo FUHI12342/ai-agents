@@ -48,7 +48,7 @@ class PaperState:
 class PaperBroker(Broker):
     def __init__(self, config: TraderConfig, state_file: Optional[Path] = None):
         if state_file is None:
-            state_file = Path(r"D:\ai-data\trader\paper_state_live_mvp.json")
+            state_file = Path(r"C:\ai-data\trader\paper_state_live_mvp.json")
         initial_quote_balance = config.initial_quote_balance(config.trader_symbols)
         self.state = PaperState(state_file, initial_quote_balance)
         self.ticker_cache: Dict[str, Dict[str, Any]] = {}

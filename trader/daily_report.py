@@ -8,6 +8,8 @@ from pathlib import Path
 from .config import LOG_DIR, SYMBOLS
 from .report import generate_multi_trading_report
 from .backtest_service import run_backtest
+from .report_explainer import generate_explainer_report
+from .data_loader import load_ohlcv
 
 def normalize_metrics(result):
     return {
@@ -101,7 +103,7 @@ def main():
     symbols_key = ','.join(sorted(symbols))
 
     # snapshot dir
-    snapshot_dir = Path(r"D:\ai-data\trader\reports\snapshots") / args.session / args.preset / symbols_key
+    snapshot_dir = Path(r"C:\ai-data\trader\reports\snapshots") / args.session / args.preset / symbols_key
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     latest_path = snapshot_dir / "latest.json"
     date_path = snapshot_dir / f"{date_str}.json"
@@ -250,6 +252,39 @@ def main():
     else:
         # テンプレレポート
         report_text = generate_text_report(symbol_results, args.preset, args.session, diff_summary, news_changed)
+
+    # ------------------------------------------------------------------
+    # 初心者向け説明レポートを生成して report_text に追記
+    # ------------------------------------------------------------------
+    explainer_sections = []
+    for symbol in symbols:
+        try:
+            df = load_ohlcv(symbol)
+            # DataFrame を (ts, o, h, l, c, v) タプルのリストに変換
+            ohlcv_tuples = [
+                (row["timestamp"], row["open"], row["high"], row["low"], row["close"], row["volume"])
+                for _, row in df.iterrows()
+            ]
+            # strategy_results: バックテスト結果から簡易シグナルを構築
+            sr_metrics = metrics_dict.get(symbol, {})
+            ret = sr_metrics.get("return_pct", 0.0)
+            simple_signal = "BUY" if ret > 0.5 else "SELL" if ret < -0.5 else "HOLD"
+            simple_conf = min(1.0, abs(ret) / 10.0 + 0.5)
+            strategy_results = {
+                "ma_cross": {"signal": simple_signal, "confidence": simple_conf},
+            }
+            explainer = generate_explainer_report(
+                symbol=symbol,
+                ohlcv_data=ohlcv_tuples,
+                strategy_results=strategy_results,
+                ensemble_result={},
+            )
+            explainer_sections.append(explainer.to_text())
+        except Exception as e:
+            print(f"[explainer] {symbol} のレポート生成をスキップしました: {e}", file=sys.stderr)
+
+    if explainer_sections:
+        report_text = report_text + "\n\n" + "\n\n".join(explainer_sections)
 
     print("=== Multi Symbol Trading Report ===")
     print(report_text)

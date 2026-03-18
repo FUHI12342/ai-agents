@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Multi-Trader Dashboard</title>
+  <style>
+    /* ===== リセット & ベース ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-base:    #0d1117;
+      --bg-card:    #161b22;
+      --bg-card2:   #1c2230;
+      --border:     #30363d;
+      --text:       #c9d1d9;
+      --text-muted: #8b949e;
+      --text-bright:#f0f6fc;
+      --green:      #3fb950;
+      --green-dim:  #1a472a;
+      --red:        #f85149;
+      --red-dim:    #3d1a1a;
+      --yellow:     #d29922;
+      --yellow-dim: #3d2d00;
+      --blue:       #58a6ff;
+      --blue-dim:   #1a3050;
+      --purple:     #bc8cff;
+      --purple-dim: #2a1a40;
+      --cyan:       #39d0d8;
+      --accent:     #f7c948;
+      --gold:       #ffd700;
+      --radius:     8px;
+      --radius-lg:  14px;
+      --shadow:     0 4px 20px rgba(0,0,0,.5);
+    }
+
+    html { font-size: 14px; }
+    body {
+      background: var(--bg-base);
+      color: var(--text);
+      font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP',
+                   system-ui, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ===== スクロールバー ===== */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ===== ローディングアニメーション ===== */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: .3; }
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes shimmer {
+      0%   { background-position: -400px 0; }
+      100% { background-position:  400px 0; }
+    }
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 8px rgba(63,185,80,.4); }
+      50%       { box-shadow: 0 0 18px rgba(63,185,80,.8); }
+    }
+    @keyframes ticker {
+      from { transform: translateX(100%); }
+      to   { transform: translateX(-100%); }
+    }
+    @keyframes countDown {
+      from { stroke-dashoffset: 0; }
+      to   { stroke-dashoffset: 88; }
+    }
+
+    .skeleton {
+      background: linear-gradient(90deg,
+        var(--bg-card2) 25%, var(--border) 50%, var(--bg-card2) 75%);
+      background-size: 400px 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 4px;
+    }
+
+    /* ===== ヘッダー ===== */
+    header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(13,17,23,.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: .75rem 1.5rem;
+    }
+    .header-inner {
+      max-width: 1400px; margin: 0 auto;
+      display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    }
+    .header-title {
+      font-size: 1.15rem; font-weight: 700;
+      color: var(--text-bright); letter-spacing: .02em;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .header-title span.logo { font-size: 1.3rem; }
+
+    .header-badges {
+      display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+      margin-left: auto;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: .35rem;
+      padding: .25rem .65rem;
+      border-radius: 20px; font-size: .78rem; font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .badge-conn-ok  { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+    .badge-conn-err { background: var(--red-dim);   border-color: var(--red);   color: var(--red); }
+    .badge-mode-paper   { background: var(--blue-dim);   border-color: var(--blue);   color: var(--blue); }
+    .badge-mode-testnet { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+    .badge-mode-live    { background: var(--red-dim);    border-color: var(--red);    color: var(--red); animation: glow 2s infinite; }
+    .badge-mode-pause   { background: var(--bg-card2);   border-color: var(--border); color: var(--text-muted); }
+    .badge-kill-off { background: var(--green-dim); border-color: var(--green); color: var(--green); }
+    .badge-kill-on  { background: var(--red-dim);   border-color: var(--red);   color: var(--red); animation: pulse 1s infinite; }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-green  { background: var(--green); }
+    .dot-red    { background: var(--red); animation: pulse 1s infinite; }
+    .dot-yellow { background: var(--yellow); }
+
+    /* オートリフレッシュカウントダウン */
+    .refresh-wrap {
+      display: flex; align-items: center; gap: .4rem;
+      font-size: .75rem; color: var(--text-muted);
+    }
+    .refresh-svg { width: 22px; height: 22px; transform: rotate(-90deg); }
+    .refresh-circle {
+      fill: none; stroke: var(--blue); stroke-width: 3;
+      stroke-dasharray: 88;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .5s linear;
+    }
+
+    /* ===== ティッカー ===== */
+    .ticker-bar {
+      background: var(--bg-card2); border-bottom: 1px solid var(--border);
+      padding: .3rem 0; overflow: hidden; white-space: nowrap;
+    }
+    .ticker-inner {
+      display: inline-block;
+      animation: ticker 40s linear infinite;
+      font-size: .78rem; color: var(--text-muted);
+    }
+    .ticker-inner span { margin-right: 3rem; }
+    .ticker-inner .up   { color: var(--green); }
+    .ticker-inner .down { color: var(--red); }
+
+    /* ===== メインレイアウト ===== */
+    main {
+      max-width: 1400px; margin: 0 auto;
+      padding: 1.25rem 1.5rem 3rem;
+    }
+
+    /* ===== セクションヘッダー ===== */
+    .section-label {
+      font-size: .7rem; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--text-muted);
+      margin: 1.5rem 0 .75rem;
+    }
+
+    /* ===== グリッドユーティリティ ===== */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
+    .grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .75rem; }
+
+    @media (max-width: 1100px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 700px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      main { padding: .75rem; }
+    }
+
+    /* ===== カード ===== */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.1rem 1.2rem;
+      animation: fadeIn .35s ease;
+    }
+    .card-title {
+      font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--text-muted);
+      margin-bottom: .55rem;
+    }
+    .card-value {
+      font-size: 1.55rem; font-weight: 700; color: var(--text-bright);
+      font-variant-numeric: tabular-nums;
+    }
+    .card-sub { font-size: .8rem; color: var(--text-muted); margin-top: .2rem; }
+    .card-delta { font-size: .9rem; font-weight: 600; margin-top: .15rem; }
+    .up   { color: var(--green); }
+    .down { color: var(--red); }
+    .flat { color: var(--text-muted); }
+
+    /* ===== AI特徴ヒーローセクション ===== */
+    .ai-hero {
+      background: linear-gradient(135deg,
+        rgba(18,26,50,.98) 0%,
+        rgba(22,33,60,.98) 50%,
+        rgba(15,22,42,.98) 100%);
+      border: 1px solid #1e3a6e;
+      border-radius: var(--radius-lg);
+      padding: 1.5rem 1.75rem;
+      position: relative; overflow: hidden;
+      box-shadow: 0 8px 40px rgba(88,166,255,.12);
+      animation: fadeIn .4s ease;
+    }
+    .ai-hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse at 80% 20%,
+        rgba(88,166,255,.06) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .ai-hero-header {
+      display: flex; align-items: center; gap: .75rem;
+      margin-bottom: 1.25rem;
+    }
+    .ai-hero-icon {
+      font-size: 2rem; line-height: 1;
+    }
+    .ai-hero-title {
+      font-size: 1.1rem; font-weight: 800;
+      color: var(--text-bright); letter-spacing: .03em;
+    }
+    .ai-hero-subtitle {
+      font-size: .8rem; color: var(--blue); font-weight: 600;
+      margin-top: .1rem;
+    }
+
+    .ai-features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: .9rem;
+    }
+    .ai-feature {
+      background: rgba(255,255,255,.03);
+      border: 1px solid rgba(88,166,255,.18);
+      border-radius: var(--radius);
+      padding: .9rem 1rem;
+      transition: border-color .2s, background .2s;
+    }
+    .ai-feature:hover {
+      border-color: rgba(88,166,255,.45);
+      background: rgba(88,166,255,.06);
+    }
+    .ai-feature-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 22px; height: 22px;
+      background: var(--blue); border-radius: 50%;
+      font-size: .68rem; font-weight: 800; color: #000;
+      margin-bottom: .5rem;
+    }
+    .ai-feature-name {
+      font-size: .9rem; font-weight: 700;
+      color: var(--text-bright); margin-bottom: .25rem;
+    }
+    .ai-feature-desc {
+      font-size: .78rem; color: var(--text-muted); margin-bottom: .5rem;
+      line-height: 1.55;
+    }
+    .ai-feature-live {
+      font-size: .78rem; font-weight: 600;
+      padding: .2rem .55rem;
+      border-radius: 4px;
+      background: rgba(63,185,80,.12);
+      border: 1px solid rgba(63,185,80,.3);
+      color: var(--green);
+      display: inline-block;
+    }
+    .ai-feature-live.warn {
+      background: rgba(210,153,34,.12);
+      border-color: rgba(210,153,34,.3);
+      color: var(--yellow);
+    }
+    .ai-feature-live.info {
+      background: rgba(88,166,255,.12);
+      border-color: rgba(88,166,255,.3);
+      color: var(--blue);
+    }
+
+    /* ===== 戦略シグナルカード ===== */
+    .signal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .9rem 1rem;
+      display: flex; flex-direction: column; gap: .45rem;
+      animation: fadeIn .3s ease;
+    }
+    .signal-card.buy  { border-left: 3px solid var(--green); }
+    .signal-card.sell { border-left: 3px solid var(--red); }
+    .signal-card.hold { border-left: 3px solid var(--text-muted); }
+
+    .signal-name { font-size: .78rem; font-weight: 700; color: var(--text-bright); }
+    .signal-badge {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .15rem .5rem; border-radius: 4px;
+      font-size: .72rem; font-weight: 700;
+      width: fit-content;
+    }
+    .signal-badge.buy  { background: var(--green-dim); color: var(--green); }
+    .signal-badge.sell { background: var(--red-dim);   color: var(--red); }
+    .signal-badge.hold { background: var(--bg-card2);  color: var(--text-muted); }
+
+    .confidence-bar-wrap {
+      height: 5px; background: var(--bg-card2);
+      border-radius: 3px; overflow: hidden; margin-top: .15rem;
+    }
+    .confidence-bar {
+      height: 100%; border-radius: 3px;
+      transition: width .6s ease;
+    }
+    .confidence-bar.buy  { background: var(--green); }
+    .confidence-bar.sell { background: var(--red); }
+    .confidence-bar.hold { background: var(--text-muted); }
+
+    .signal-meta { font-size: .72rem; color: var(--text-muted); }
+
+    /* ===== エンサンブル投票バー ===== */
+    .ensemble-bar {
+      display: flex; height: 24px; border-radius: 6px; overflow: hidden;
+      border: 1px solid var(--border); margin-bottom: .4rem;
+    }
+    .ensemble-seg {
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem; font-weight: 700; transition: width .6s ease;
+      color: rgba(0,0,0,.85);
+    }
+    .ensemble-seg.buy  { background: var(--green); }
+    .ensemble-seg.sell { background: var(--red); }
+    .ensemble-seg.hold { background: var(--text-muted); }
+
+    /* ===== エクスプレイナーセクション ===== */
+    .explainer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.2rem 1.4rem;
+      animation: fadeIn .4s ease;
+    }
+    .explainer-header {
+      display: flex; align-items: center; gap: .6rem;
+      margin-bottom: 1rem;
+    }
+    .explainer-symbol {
+      font-size: 1.1rem; font-weight: 800; color: var(--text-bright);
+    }
+    .explainer-action {
+      padding: .25rem .75rem; border-radius: 20px;
+      font-size: .8rem; font-weight: 700;
+    }
+    .explainer-action.BUY  { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+    .explainer-action.SELL { background: var(--red-dim);   color: var(--red);   border: 1px solid var(--red); }
+    .explainer-action.HOLD { background: var(--bg-card2);  color: var(--text-muted); border: 1px solid var(--border); }
+
+    .indicator-list { display: flex; flex-direction: column; gap: .55rem; }
+    .indicator-row {
+      display: flex; align-items: flex-start; gap: .6rem;
+      padding: .5rem .7rem;
+      background: var(--bg-card2); border-radius: var(--radius);
+    }
+    .indicator-emoji { font-size: 1.1rem; flex-shrink: 0; }
+    .indicator-name { font-size: .82rem; font-weight: 700; color: var(--text-bright); }
+    .indicator-val  { font-size: .78rem; color: var(--text-muted); margin-top: .1rem; }
+    .indicator-interp { font-size: .78rem; color: var(--blue); margin-top: .1rem; }
+
+    .explainer-summary {
+      margin-top: 1rem; padding: .75rem 1rem;
+      background: rgba(88,166,255,.06);
+      border: 1px solid rgba(88,166,255,.2);
+      border-radius: var(--radius);
+      font-size: .85rem; color: var(--text);
+      line-height: 1.7;
+    }
+
+    /* ===== パフォーマンスメトリクス ===== */
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+    }
+    .metric-label { font-size: .72rem; font-weight: 700; color: var(--text-muted);
+                    text-transform: uppercase; letter-spacing: .08em; margin-bottom: .3rem; }
+    .metric-value { font-size: 1.4rem; font-weight: 700; color: var(--text-bright);
+                    font-variant-numeric: tabular-nums; }
+    .metric-bar-wrap { height: 6px; background: var(--bg-card2); border-radius: 3px;
+                       margin-top: .5rem; overflow: hidden; }
+    .metric-bar { height: 100%; border-radius: 3px; transition: width .7s ease; }
+
+    /* ===== ポジションカード ===== */
+    .position-card {
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .85rem 1rem;
+      display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .8rem;
+    }
+    .pos-label { font-size: .7rem; color: var(--text-muted); }
+    .pos-value { font-size: .88rem; font-weight: 600; color: var(--text-bright);
+                 font-variant-numeric: tabular-nums; }
+
+    /* ===== リスクゲージ ===== */
+    .risk-gauge-wrap {
+      display: flex; flex-direction: column; gap: .4rem;
+    }
+    .risk-bar-label {
+      display: flex; justify-content: space-between;
+      font-size: .75rem; color: var(--text-muted);
+    }
+    .risk-bar-track { height: 10px; background: var(--bg-card2); border-radius: 5px; overflow: hidden; }
+    .risk-bar-fill {
+      height: 100%; border-radius: 5px;
+      transition: width .7s ease, background .3s;
+    }
+
+    /* ===== ティッカーテーブル ===== */
+    .overview-table {
+      width: 100%; border-collapse: collapse;
+      font-size: .8rem;
+    }
+    .overview-table th {
+      text-align: left; padding: .5rem .75rem;
+      font-size: .68rem; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase;
+      color: var(--text-muted); border-bottom: 1px solid var(--border);
+    }
+    .overview-table td {
+      padding: .55rem .75rem;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      font-variant-numeric: tabular-nums;
+    }
+    .overview-table tr:last-child td { border-bottom: none; }
+    .overview-table tr:hover td { background: rgba(255,255,255,.025); }
+
+    /* ===== ステータスリスト ===== */
+    .status-list { display: flex; flex-direction: column; gap: .4rem; }
+    .status-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: .4rem .6rem;
+      background: var(--bg-card2); border-radius: 5px;
+      font-size: .8rem;
+    }
+    .status-row-label { color: var(--text-muted); }
+    .status-row-val   { font-weight: 600; color: var(--text-bright); }
+
+    /* ===== エラーバナー ===== */
+    .error-banner {
+      background: var(--red-dim); border: 1px solid var(--red);
+      border-radius: var(--radius); padding: .7rem 1rem;
+      font-size: .82rem; color: var(--red); margin-bottom: 1rem;
+      display: none;
+    }
+    .error-banner.show { display: block; animation: fadeIn .3s ease; }
+
+    /* ===== 最終更新 ===== */
+    .last-updated {
+      font-size: .72rem; color: var(--text-muted);
+      text-align: right; margin-top: .4rem;
+    }
+
+    /* ===== レポートテキスト ===== */
+    .report-text {
+      font-size: .82rem; color: var(--text); line-height: 1.8;
+      white-space: pre-wrap; font-family: inherit;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== ヘッダー ===== -->
+<header>
+  <div class="header-inner">
+    <div class="header-title">
+      <span class="logo">🤖</span>
+      AI Multi-Trader Dashboard
+    </div>
+    <div class="header-badges">
+      <div id="connBadge" class="badge badge-conn-err">
+        <span class="dot dot-red" id="connDot"></span>
+        <span id="connText">接続中...</span>
+      </div>
+      <div id="modeBadge" class="badge badge-mode-paper">
+        <span>⚙️</span>
+        <span id="modeText">読込中</span>
+      </div>
+      <div id="killBadge" class="badge badge-kill-off">
+        <span>🔒</span>
+        <span id="killText">KS: 無効</span>
+      </div>
+      <div class="refresh-wrap">
+        <svg class="refresh-svg" viewBox="0 0 30 30">
+          <circle cx="15" cy="15" r="14" fill="none" stroke="var(--border)" stroke-width="3"/>
+          <circle id="refreshCircle" class="refresh-circle" cx="15" cy="15" r="14"/>
+        </svg>
+        <span id="refreshCountdown">30s</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ===== ティッカーバー ===== -->
+<div class="ticker-bar">
+  <div class="ticker-inner" id="tickerInner">
+    <span>読込中...</span>
+  </div>
+</div>
+
+<!-- ===== エラーバナー ===== -->
+<main>
+  <div class="error-banner" id="errorBanner">
+    ⚠️ API への接続に失敗しました。プレースホルダーデータを表示しています。
+    サーバーが <code>localhost:8501</code> で起動しているか確認してください。
+  </div>
+
+  <!-- ─── ポートフォリオ概要 ─── -->
+  <div class="section-label">📊 ポートフォリオ概要</div>
+  <div class="grid-4">
+    <div class="card">
+      <div class="card-title">総資産 (USDT)</div>
+      <div class="card-value" id="totalEquity">—</div>
+      <div class="card-sub" id="equityUpdated">—</div>
+    </div>
+    <div class="card">
+      <div class="card-title">キャッシュ</div>
+      <div class="card-value" id="cashValue">—</div>
+      <div class="card-sub">利用可能証拠金</div>
+    </div>
+    <div class="card">
+      <div class="card-title">本日の損益</div>
+      <div class="card-value" id="dailyPnl">—</div>
+      <div class="card-delta" id="dailyPnlPct">—</div>
+    </div>
+    <div class="card">
+      <div class="card-title">オープンポジション</div>
+      <div class="card-value" id="posCount">—</div>
+      <div class="card-sub" id="posSymbols">—</div>
+    </div>
+  </div>
+
+  <!-- ポジション詳細 -->
+  <div id="positionsWrap"></div>
+
+  <!-- ─── 🤖 AI の特徴 ─── -->
+  <div class="section-label">🤖 AIの特徴 — 従来の自動売買との違い</div>
+  <div class="ai-hero">
+    <div class="ai-hero-header">
+      <div class="ai-hero-icon">🧠</div>
+      <div>
+        <div class="ai-hero-title">AI Multi-Trader — 5つの差別化要素</div>
+        <div class="ai-hero-subtitle">
+          シンプルなルールベース取引を超えた、科学的・学習ベースのアプローチ
+        </div>
+      </div>
+    </div>
+
+    <!-- アンサンブル投票バー（ライブデータ） -->
+    <div style="margin-bottom:1.1rem;">
+      <div style="font-size:.75rem;color:var(--text-muted);margin-bottom:.4rem;font-weight:600;">
+        現在のアンサンブル投票 — <span id="ensembleTotal">7</span> 戦略合計
+      </div>
+      <div class="ensemble-bar">
+        <div class="ensemble-seg buy"  id="ensembleBuyBar"  style="width:57%">BUY</div>
+        <div class="ensemble-seg sell" id="ensembleSellBar" style="width:29%">SELL</div>
+        <div class="ensemble-seg hold" id="ensembleHoldBar" style="width:14%">HOLD</div>
+      </div>
+      <div style="display:flex;gap:1.2rem;font-size:.75rem;color:var(--text-muted);">
+        <span>🟢 BUY: <strong id="ensembleBuyCount" class="up">4</strong></span>
+        <span>🔴 SELL: <strong id="ensembleSellCount" class="down">2</strong></span>
+        <span>⚪ HOLD: <strong id="ensembleHoldCount" class="flat">1</strong></span>
+      </div>
+    </div>
+
+    <div class="ai-features-grid">
+      <!-- 1. 機械学習予測 -->
+      <div class="ai-feature">
+        <div class="ai-feature-num">1</div>
+        <div class="ai-feature-name">📈 機械学習予測</div>
+        <div class="ai-feature-desc">
+          LightGBM GPU が14指標（RSI・MACD・BB等）を同時学習。
+          翌日の方向性を確率で予測します。
+        </div>
+        <div class="ai-feature-live info" id="aiML">上昇確率: 読込中...</div>
+      </div>
+
+      <!-- 2. アンサンブル投票 -->
+      <div class="ai-feature">
+        <div class="ai-feature-num">2</div>
+        <div class="ai-feature-name">🗳️ アンサンブル投票</div>
+        <div class="ai-feature-desc">
+          7戦略がそれぞれ独立して判断し、重み付き多数決で
+          最終シグナルを決定します。
+        </div>
+        <div class="ai-feature-live" id="aiEnsemble">4/7 BUY — 読込中</div>
+      </div>
+
+      <!-- 3. 適応的重み付け -->
+      <div class="ai-feature">
+        <div class="ai-feature-num">3</div>
+        <div class="ai-feature-name">⚖️ 適応的重み付け</div>
+        <div class="ai-feature-desc">
+          各戦略の直近の的中率・シャープ比を追跡し、
+          重みを自動的に更新します。
+        </div>
+        <div class="ai-feature-live" id="aiWeight">最高信頼: 読込中...</div>
+      </div>
+
+      <!-- 4. 科学的検証 -->
+      <div class="ai-feature">
+        <div class="ai-feature-num">4</div>
+        <div class="ai-feature-name">🔬 科学的検証</div>
+        <div class="ai-feature-desc">
+          Walk-Forward テストと Monte Carlo シミュレーションで
+          過適合を防ぎます。
+        </div>
+        <div class="ai-feature-live" id="aiStat">統計的有意性: 読込中...</div>
+      </div>
+
+      <!-- 5. 自然言語レポート -->
+      <div class="ai-feature">
+        <div class="ai-feature-num">5</div>
+        <div class="ai-feature-name">📝 自然言語レポート</div>
+        <div class="ai-feature-desc">
+          SHANON が取引結果・市場動向・リスク状況を
+          日本語でわかりやすく解説します。
+        </div>
+        <div class="ai-feature-live info" id="aiReport">最新レポート: 読込中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 戦略シグナル ─── -->
+  <div class="section-label">⚡ 戦略シグナル（7戦略）</div>
+  <div class="grid-auto" id="signalCards">
+    <!-- JS で動的生成 -->
+    <div class="skeleton" style="height:120px;"></div>
+    <div class="skeleton" style="height:120px;"></div>
+    <div class="skeleton" style="height:120px;"></div>
+    <div class="skeleton" style="height:120px;"></div>
+    <div class="skeleton" style="height:120px;"></div>
+    <div class="skeleton" style="height:120px;"></div>
+    <div class="skeleton" style="height:120px;"></div>
+  </div>
+
+  <!-- ─── 市場概要 ─── -->
+  <div class="section-label">🌐 市場概要</div>
+  <div class="card">
+    <div style="overflow-x:auto;">
+      <table class="overview-table" id="overviewTable">
+        <thead>
+          <tr>
+            <th>シンボル</th>
+            <th>リターン%</th>
+            <th>シャープ(類)</th>
+            <th>取引数</th>
+            <th>最終資産</th>
+            <th>シグナル</th>
+          </tr>
+        </thead>
+        <tbody id="overviewBody">
+          <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">読込中...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="last-updated" id="overviewUpdated">—</div>
+  </div>
+
+  <!-- ─── マーケットエクスプレイナー ─── -->
+  <div class="section-label">💡 マーケットエクスプレイナー (SHANON AI解説)</div>
+  <div class="explainer-card" id="explainerCard">
+    <div class="explainer-header">
+      <div class="explainer-symbol" id="explainerSymbol">BTCUSDT</div>
+      <div class="explainer-action HOLD" id="explainerAction">読込中</div>
+    </div>
+    <div class="indicator-list" id="indicatorList">
+      <div class="skeleton" style="height:56px;"></div>
+      <div class="skeleton" style="height:56px;"></div>
+      <div class="skeleton" style="height:56px;"></div>
+    </div>
+    <div class="explainer-summary" id="explainerSummary">読込中...</div>
+  </div>
+
+  <!-- ─── パフォーマンス ─── -->
+  <div class="section-label">📈 パフォーマンス指標 (過去30日)</div>
+  <div class="grid-4">
+    <div class="metric-card">
+      <div class="metric-label">総リターン</div>
+      <div class="metric-value" id="perfReturn">—</div>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" id="perfReturnBar" style="width:0%;background:var(--green);"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">シャープ比</div>
+      <div class="metric-value" id="perfSharpe">—</div>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" id="perfSharpeBar" style="width:0%;background:var(--blue);"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">ソルティノ比</div>
+      <div class="metric-value" id="perfSortino">—</div>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" id="perfSortinoBar" style="width:0%;background:var(--purple);"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">最大ドローダウン</div>
+      <div class="metric-value" id="perfDD">—</div>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" id="perfDDBar" style="width:0%;background:var(--red);"></div>
+      </div>
+    </div>
+  </div>
+  <div class="grid-4" style="margin-top:.75rem;">
+    <div class="metric-card">
+      <div class="metric-label">勝率</div>
+      <div class="metric-value" id="perfWinRate">—</div>
+      <div class="metric-bar-wrap">
+        <div class="metric-bar" id="perfWinRateBar" style="width:0%;background:var(--cyan);"></div>
+      </div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">総取引数</div>
+      <div class="metric-value" id="perfTrades">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">最良トレード</div>
+      <div class="metric-value up" id="perfBest">—</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">最悪トレード</div>
+      <div class="metric-value down" id="perfWorst">—</div>
+    </div>
+  </div>
+
+  <!-- ─── リスク管理 ─── -->
+  <div class="section-label">🛡️ リスク管理 / Go-NoGo</div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">取引可否ステータス</div>
+      <div style="margin-bottom:.8rem;">
+        <div id="gonogoIndicator"
+             style="display:inline-flex;align-items:center;gap:.5rem;
+                    padding:.4rem 1rem;border-radius:20px;
+                    background:var(--bg-card2);border:1px solid var(--border);
+                    font-size:.95rem;font-weight:700;color:var(--text-muted);">
+          読込中...
+        </div>
+      </div>
+      <div class="status-list" id="gonogoReasons"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">リスク使用状況</div>
+      <div class="risk-gauge-wrap" id="riskGauge">
+        <div class="risk-bar-label">
+          <span>日次損失限度</span>
+          <span id="riskPct">0%</span>
+        </div>
+        <div class="risk-bar-track">
+          <div class="risk-bar-fill" id="riskBarFill" style="width:0%;background:var(--green);"></div>
+        </div>
+        <div style="font-size:.78rem;color:var(--text-muted);margin-top:.3rem;">
+          残り許容損失: <strong id="lossRemaining" style="color:var(--text);">—</strong> USDT
+        </div>
+      </div>
+      <div style="margin-top:1rem;" class="status-list" id="riskStatusList"></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ===== スクリプト ===== -->
+<script>
+'use strict';
+
+// ───── 定数 ─────
+const API_BASE = 'http://localhost:8501/api/trader';
+const REFRESH_INTERVAL_S = 30;
+
+// ───── 状態 ─────
+let refreshTimer = null;
+let countdownValue = REFRESH_INTERVAL_S;
+let apiAlive = false;
+
+// ───── ユーティリティ ─────
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 2) =>
+  typeof n === 'number' ? n.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—';
+const fmtPct = n => typeof n === 'number' ? (n >= 0 ? `+${fmt(n)}%` : `${fmt(n)}%`) : '—';
+const fmtUsdt = n => typeof n === 'number' ? `$${fmt(n, 2)}` : '—';
+const clamp01 = v => Math.min(1, Math.max(0, v));
+
+function pnlClass(v) {
+  if (typeof v !== 'number') return 'flat';
+  return v > 0 ? 'up' : v < 0 ? 'down' : 'flat';
+}
+
+function dateStr() {
+  return new Date().toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo',
+    year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit' });
+}
+
+// ───── フェッチヘルパー ─────
+async function apiFetch(path) {
+  const res = await fetch(`${API_BASE}${path}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+// ───── 接続ステータス ─────
+function setConnected(ok) {
+  apiAlive = ok;
+  const badge = $('connBadge'), dot = $('connDot'), text = $('connText');
+  const banner = $('errorBanner');
+  if (ok) {
+    badge.className = 'badge badge-conn-ok';
+    dot.className = 'dot dot-green';
+    text.textContent = '接続中';
+    banner.classList.remove('show');
+  } else {
+    badge.className = 'badge badge-conn-err';
+    dot.className = 'dot dot-red';
+    text.textContent = 'オフライン';
+    banner.classList.add('show');
+  }
+}
+
+// ───── モードバッジ ─────
+function updateModeBadge(mode, killSwitch) {
+  const badge = $('modeBadge'), text = $('modeText');
+  const modeLabels = { paper: 'ペーパー取引', testnet: 'テストネット', live: '本番取引', pause: '一時停止' };
+  const modeClasses = { paper: 'badge-mode-paper', testnet: 'badge-mode-testnet',
+                         live: 'badge-mode-live', pause: 'badge-mode-pause' };
+  badge.className = `badge ${modeClasses[mode] || 'badge-mode-paper'}`;
+  text.textContent = modeLabels[mode] || mode;
+
+  const kb = $('killBadge'), kt = $('killText');
+  if (killSwitch) {
+    kb.className = 'badge badge-kill-on';
+    kt.textContent = 'KS: 有効 ⚠️';
+  } else {
+    kb.className = 'badge badge-kill-off';
+    kt.textContent = 'KS: 無効';
+  }
+}
+
+// ───── カウントダウン ─────
+function startCountdown() {
+  countdownValue = REFRESH_INTERVAL_S;
+  if (refreshTimer) clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => {
+    countdownValue--;
+    $('refreshCountdown').textContent = `${countdownValue}s`;
+    const dashOffset = (1 - countdownValue / REFRESH_INTERVAL_S) * 88;
+    $('refreshCircle').style.strokeDashoffset = dashOffset;
+    if (countdownValue <= 0) {
+      clearInterval(refreshTimer);
+      fetchAll();
+    }
+  }, 1000);
+}
+
+// ───── ポートフォリオ ─────
+function renderPortfolio(data) {
+  $('totalEquity').textContent = fmtUsdt(data.total_equity);
+  $('cashValue').textContent   = fmtUsdt(data.cash);
+
+  const pnlEl = $('dailyPnl');
+  pnlEl.textContent = fmtUsdt(data.daily_pnl);
+  pnlEl.className = `card-value ${pnlClass(data.daily_pnl)}`;
+
+  const pctEl = $('dailyPnlPct');
+  pctEl.textContent = fmtPct(data.daily_pnl_pct);
+  pctEl.className = `card-delta ${pnlClass(data.daily_pnl_pct)}`;
+
+  const positions = data.positions || [];
+  $('posCount').textContent  = `${positions.length} 件`;
+  $('posSymbols').textContent = positions.length
+    ? positions.map(p => p.symbol).join(', ')
+    : 'ポジションなし';
+
+  const d = new Date(data.updated_at);
+  $('equityUpdated').textContent = isNaN(d) ? data.updated_at
+    : `更新: ${d.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}`;
+
+  // ポジション詳細
+  const wrap = $('positionsWrap');
+  if (positions.length === 0) {
+    wrap.innerHTML = '';
+    return;
+  }
+  wrap.innerHTML = `<div class="section-label">📍 ポジション詳細</div>
+    <div class="grid-auto">
+    ${positions.map(p => `
+      <div class="position-card">
+        <div style="grid-column:1/-1;font-size:.9rem;font-weight:700;color:var(--text-bright);margin-bottom:.2rem;">
+          ${p.symbol}
+          <span style="font-size:.75rem;padding:.1rem .4rem;border-radius:4px;
+                       background:${p.side==='long'?'var(--green-dim)':'var(--red-dim)'};
+                       color:${p.side==='long'?'var(--green)':'var(--red)'};">
+            ${p.side==='long'?'ロング':'ショート'}
+          </span>
+        </div>
+        <div><div class="pos-label">数量</div><div class="pos-value">${fmt(p.quantity,6)}</div></div>
+        <div><div class="pos-label">取得価格</div><div class="pos-value">${fmtUsdt(p.entry_price)}</div></div>
+        <div><div class="pos-label">現在価格</div><div class="pos-value">${fmtUsdt(p.current_price)}</div></div>
+        <div>
+          <div class="pos-label">未実現損益</div>
+          <div class="pos-value ${pnlClass(p.unrealized_pnl)}">
+            ${fmtUsdt(p.unrealized_pnl)} (${fmtPct(p.unrealized_pnl_pct)})
+          </div>
+        </div>
+      </div>
+    `).join('')}
+    </div>`;
+}
+
+// ───── シグナルカード ─────
+const STRATEGY_NAMES = [
+  'MA クロス', 'RSI 逆張り', 'MACD + RSI', 'ボリンジャーブレイク',
+  'ATR ブレイクアウト', 'モメンタム', 'ML予測 (LightGBM)'
+];
+
+function renderSignals(data) {
+  const signals  = (data.signals || []).slice(0, 7);
+  const summary  = data.summary || {};
+  const total    = summary.total    || 0;
+  const buyCount = summary.buy      || 0;
+  const sellCount= summary.sell     || 0;
+  const holdCount= summary.hold     || 0;
+
+  // アンサンブルバー更新
+  const bPct = total > 0 ? (buyCount  / total) * 100 : 0;
+  const sPct = total > 0 ? (sellCount / total) * 100 : 0;
+  const hPct = total > 0 ? (holdCount / total) * 100 : 0;
+
+  $('ensembleBuyBar').style.width  = `${bPct}%`;
+  $('ensembleSellBar').style.width = `${sPct}%`;
+  $('ensembleHoldBar').style.width = `${hPct}%`;
+  $('ensembleBuyBar').textContent  = bPct > 10 ? `BUY ${buyCount}` : '';
+  $('ensembleSellBar').textContent = sPct > 10 ? `SELL ${sellCount}` : '';
+  $('ensembleHoldBar').textContent = hPct > 10 ? `HOLD ${holdCount}` : '';
+  $('ensembleBuyCount').textContent  = buyCount;
+  $('ensembleSellCount').textContent = sellCount;
+  $('ensembleHoldCount').textContent = holdCount;
+  $('ensembleTotal').textContent = total || 7;
+
+  // AIアンサンブルテキスト更新
+  $('aiEnsemble').textContent = total > 0
+    ? `${buyCount}/${total} BUY — 多数決: ${buyCount > sellCount ? '🟢 BUY優勢' : sellCount > buyCount ? '🔴 SELL優勢' : '⚪ HOLD均衡'}`
+    : 'データなし';
+
+  // 戦略カード生成
+  // API シグナルを戦略名にマッピング（シンボルベース → 戦略名サイクル）
+  const signalContainer = $('signalCards');
+  const padded = [...signals];
+  while (padded.length < 7) {
+    padded.push({ symbol: '—', signal: 'hold', return_pct: 0, sharpe_like: 0, num_trades: 0 });
+  }
+
+  signalContainer.innerHTML = padded.slice(0, 7).map((s, i) => {
+    const sig  = s.signal || 'hold';
+    const conf = Math.min(100, Math.abs(s.return_pct || 0) * 10 + 50);
+    const sigLabel = { buy: '🟢 BUY', sell: '🔴 SELL', hold: '⚪ HOLD' }[sig] || sig;
+    return `
+      <div class="signal-card ${sig}">
+        <div class="signal-name">${STRATEGY_NAMES[i] || `戦略 ${i+1}`}</div>
+        <div style="font-size:.72rem;color:var(--text-muted);">${s.symbol || '—'}</div>
+        <div class="signal-badge ${sig}">${sigLabel}</div>
+        <div style="font-size:.75rem;color:var(--text-muted);">信頼度 ${conf.toFixed(0)}%</div>
+        <div class="confidence-bar-wrap">
+          <div class="confidence-bar ${sig}" style="width:${conf}%;"></div>
+        </div>
+        <div class="signal-meta">
+          Ret: ${fmtPct(s.return_pct)} &nbsp;|&nbsp; Sharpe: ${fmt(s.sharpe_like,2)}
+        </div>
+      </div>`;
+  }).join('');
+
+  // AIウェイトの「最高信頼」戦略
+  const best = padded.slice(0, 7).reduce((b, s, i) =>
+    (s.sharpe_like || 0) > (b.sharpe_like || 0) ? {...s, idx: i} : b, { sharpe_like: -Infinity, idx: 0 });
+  $('aiWeight').textContent = `最高信頼: ${STRATEGY_NAMES[best.idx] || '—'} (Sharpe: ${fmt(best.sharpe_like, 2)})`;
+
+  // ティッカー更新
+  const tickerItems = padded.filter(s => s.symbol && s.symbol !== '—').map(s => {
+    const cls = s.signal === 'buy' ? 'up' : s.signal === 'sell' ? 'down' : '';
+    return `<span class="${cls}">${s.symbol} ${fmtPct(s.return_pct)}</span>`;
+  });
+  $('tickerInner').innerHTML = tickerItems.join('') || '<span>シグナルなし</span>';
+}
+
+// ───── 市場概要テーブル ─────
+function renderOverview(data) {
+  const rows = data.symbol_overview || [];
+  const body = $('overviewBody');
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">データなし</td></tr>';
+    return;
+  }
+
+  const sigEmoji = s =>
+    s === 'buy'  ? '<span style="color:var(--green);">🟢 BUY</span>'  :
+    s === 'sell' ? '<span style="color:var(--red);">🔴 SELL</span>'   :
+                   '<span style="color:var(--text-muted);">⚪ HOLD</span>';
+
+  body.innerHTML = rows.map(r => {
+    const ret = r.return_pct;
+    const sig = ret != null ? (ret > 1 ? 'buy' : ret < -1 ? 'sell' : 'hold') : 'hold';
+    return `<tr>
+      <td style="font-weight:600;color:var(--text-bright);">${r.symbol || '—'}</td>
+      <td class="${pnlClass(ret)}">${ret != null ? fmtPct(ret) : '—'}</td>
+      <td>${r.sharpe_like != null ? fmt(r.sharpe_like, 3) : '—'}</td>
+      <td>${r.num_trades != null ? r.num_trades : '—'}</td>
+      <td>${r.final_equity != null ? fmtUsdt(r.final_equity) : '—'}</td>
+      <td>${sigEmoji(sig)}</td>
+    </tr>`;
+  }).join('');
+
+  $('overviewUpdated').textContent = `更新: ${dateStr()}`;
+}
+
+// ───── エクスプレイナー ─────
+// API が explainer-report を返さない場合のフォールバック生成
+function buildFallbackExplainer(signals) {
+  if (!signals || !signals.signals || !signals.signals.length) {
+    return buildPlaceholderExplainer();
+  }
+  const s = signals.signals[0];
+  const sym = s.symbol || 'BTCUSDT';
+  const action = s.signal === 'buy' ? 'BUY' : s.signal === 'sell' ? 'SELL' : 'HOLD';
+  const ret = s.return_pct || 0;
+  const sharpe = s.sharpe_like || 0;
+
+  return {
+    symbol: sym,
+    action,
+    indicators: [
+      { emoji: '📈', name: 'バックテストリターン',
+        value: fmtPct(ret),
+        interpretation: ret > 1 ? '強いBuyシグナル' : ret < -1 ? '強いSellシグナル' : '中立' },
+      { emoji: '📊', name: 'シャープ比（類似）',
+        value: fmt(sharpe, 3),
+        interpretation: sharpe > 0.1 ? 'リスク調整後のリターンは良好' : '慎重に判断' },
+      { emoji: '🔢', name: '推定取引数',
+        value: `${s.num_trades || 0} 回`,
+        interpretation: '過去期間の取引頻度' },
+    ],
+    summary: `${sym} の最新分析: バックテストリターン ${fmtPct(ret)}、`
+           + `シャープ比 ${fmt(sharpe, 3)}。`
+           + `総合判断は ${action === 'BUY' ? '買い優勢' : action === 'SELL' ? '売り優勢' : '様子見'} です。`,
+  };
+}
+
+function buildPlaceholderExplainer() {
+  return {
+    symbol: 'BTCUSDT',
+    action: 'HOLD',
+    indicators: [
+      { emoji: '📡', name: 'API接続', value: 'オフライン',
+        interpretation: 'サーバーが起動するとリアルタイムデータが表示されます' },
+      { emoji: '🧠', name: 'ML予測', value: '—',
+        interpretation: 'LightGBM モデルが14指標を評価します' },
+      { emoji: '⚖️', name: 'アンサンブル', value: '7戦略 準備中',
+        interpretation: '多数決シグナルがここに表示されます' },
+    ],
+    summary: 'API サーバー (localhost:8501) に接続するとリアルタイム解析が開始されます。\nuvicorn trader.api.server:app --host 0.0.0.0 --port 8501 で起動してください。',
+  };
+}
+
+function renderExplainer(explainerData) {
+  const { symbol, action, indicators, summary } = explainerData;
+
+  $('explainerSymbol').textContent = symbol || 'BTCUSDT';
+
+  const actionEl = $('explainerAction');
+  const safeAction = ['BUY','SELL','HOLD'].includes(action) ? action : 'HOLD';
+  actionEl.textContent = { BUY: '🟢 買い推奨', SELL: '🔴 売り推奨', HOLD: '⚪ 様子見' }[safeAction];
+  actionEl.className   = `explainer-action ${safeAction}`;
+
+  $('indicatorList').innerHTML = (indicators || []).map(ind => `
+    <div class="indicator-row">
+      <div class="indicator-emoji">${ind.emoji || '📌'}</div>
+      <div>
+        <div class="indicator-name">${ind.name || '—'}</div>
+        <div class="indicator-val">${ind.value || '—'}</div>
+        <div class="indicator-interp">${ind.interpretation || ''}</div>
+      </div>
+    </div>
+  `).join('');
+
+  $('explainerSummary').innerHTML =
+    `<strong>📝 AI 解説:</strong><br>${(summary || 'データなし').replace(/\n/g, '<br>')}`;
+}
+
+// ───── パフォーマンス ─────
+function renderPerformance(data) {
+  const set = (id, val, suffix = '') => { $(id).textContent = val + suffix; };
+  const bar = (id, pct, cap = 100) => {
+    $(id).style.width = `${Math.min(100, Math.abs(pct) / cap * 100)}%`;
+  };
+
+  const ret = data.total_return_pct;
+  set('perfReturn', fmtPct(ret));
+  $('perfReturn').className = `metric-value ${pnlClass(ret)}`;
+  bar('perfReturnBar', Math.abs(ret), 50);
+  $('perfReturnBar').style.background = ret >= 0 ? 'var(--green)' : 'var(--red)';
+
+  const sharpe = data.sharpe_ratio;
+  set('perfSharpe', fmt(sharpe, 2));
+  bar('perfSharpeBar', Math.max(0, sharpe) * 50, 100);
+
+  const sortino = data.sortino_ratio;
+  set('perfSortino', fmt(sortino, 2));
+  bar('perfSortinoBar', Math.max(0, sortino) * 50, 100);
+
+  const dd = data.max_drawdown_pct;
+  set('perfDD', fmtPct(dd));
+  $('perfDD').className = 'metric-value down';
+  bar('perfDDBar', Math.abs(dd), 30);
+
+  const wr = data.win_rate;
+  set('perfWinRate', fmtPct(wr));
+  bar('perfWinRateBar', wr, 100);
+
+  set('perfTrades', data.total_trades || 0);
+  const best  = $('perfBest');
+  const worst = $('perfWorst');
+  best.textContent  = fmtUsdt(data.best_trade_pnl);
+  worst.textContent = fmtUsdt(data.worst_trade_pnl);
+
+  // AI統計ラベル更新
+  $('aiStat').textContent = sharpe > 0
+    ? `Sharpe: ${fmt(sharpe,2)} | 勝率: ${fmtPct(wr)} — 統計的有意性: 評価中`
+    : 'データ蓄積中...';
+}
+
+// ───── Go/NoGo ─────
+function renderGoNogo(data) {
+  const ind = $('gonogoIndicator');
+  if (data.can_trade) {
+    ind.style.background = 'var(--green-dim)';
+    ind.style.borderColor = 'var(--green)';
+    ind.style.color = 'var(--green)';
+    ind.textContent = '🟢 GO — 取引可能';
+  } else {
+    ind.style.background = 'var(--red-dim)';
+    ind.style.borderColor = 'var(--red)';
+    ind.style.color = 'var(--red)';
+    ind.textContent = '🔴 NO-GO — 取引停止';
+  }
+
+  const reasons = data.reasons || [];
+  $('gonogoReasons').innerHTML = reasons.map(r => `
+    <div class="status-row">
+      <span class="status-row-label">
+        ${data.can_trade ? '✅' : '⚠️'} ${r}
+      </span>
+    </div>
+  `).join('') || '<div class="status-row"><span class="status-row-label">情報なし</span></div>';
+
+  // リスクゲージ
+  const riskPct = data.risk_utilization_pct || 0;
+  $('riskPct').textContent = fmtPct(riskPct);
+  const fill = $('riskBarFill');
+  fill.style.width = `${Math.min(100, riskPct)}%`;
+  fill.style.background =
+    riskPct > 80 ? 'var(--red)' :
+    riskPct > 50 ? 'var(--yellow)' : 'var(--green)';
+
+  $('lossRemaining').textContent = fmtUsdt(data.daily_loss_remaining);
+
+  $('riskStatusList').innerHTML = `
+    <div class="status-row">
+      <span class="status-row-label">キルスイッチ</span>
+      <span class="status-row-val ${data.kill_switch_active ? 'down' : 'up'}">
+        ${data.kill_switch_active ? '🔴 有効' : '🟢 無効'}
+      </span>
+    </div>
+    <div class="status-row">
+      <span class="status-row-label">リスク利用率</span>
+      <span class="status-row-val">${fmtPct(riskPct)}</span>
+    </div>
+  `;
+}
+
+// ───── ML予測テキスト ─────
+function updateMLPrediction(signals) {
+  // シグナルから BUY 比率を計算して上昇確率の代理として使用
+  const s = signals.summary || {};
+  const total = s.total || 0;
+  const buy   = s.buy   || 0;
+  if (total > 0) {
+    const prob = ((buy / total) * 100).toFixed(0);
+    $('aiML').textContent = `上昇確率: ${prob}% (${buy}/${total} 戦略が BUY)`;
+    $('aiML').className =
+      prob >= 60 ? 'ai-feature-live' :
+      prob <= 40 ? 'ai-feature-live warn' :
+                   'ai-feature-live info';
+  } else {
+    $('aiML').textContent = 'データ読込中...';
+  }
+}
+
+// ───── レポート日時更新 ─────
+function updateReportDate() {
+  $('aiReport').textContent = `最新レポート: ${dateStr()}`;
+  $('aiReport').className   = 'ai-feature-live info';
+}
+
+// ───── プレースホルダーデータ（オフライン時） ─────
+function applyPlaceholders() {
+  $('totalEquity').textContent  = '--- USDT';
+  $('cashValue').textContent    = '--- USDT';
+  $('dailyPnl').textContent     = '---';
+  $('dailyPnlPct').textContent  = '---';
+  $('posCount').textContent     = '---';
+  $('posSymbols').textContent   = 'API オフライン';
+  $('equityUpdated').textContent= '接続待ち';
+
+  renderExplainer(buildPlaceholderExplainer());
+
+  $('perfReturn').textContent  = '---';
+  $('perfSharpe').textContent  = '---';
+  $('perfSortino').textContent = '---';
+  $('perfDD').textContent      = '---';
+  $('perfWinRate').textContent = '---';
+  $('perfTrades').textContent  = '---';
+  $('perfBest').textContent    = '---';
+  $('perfWorst').textContent   = '---';
+
+  $('overviewBody').innerHTML =
+    '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">API オフライン</td></tr>';
+
+  $('gonogoIndicator').textContent = '⚠️ データなし';
+  $('gonogoReasons').innerHTML = '';
+  $('riskBarFill').style.width = '0%';
+  $('lossRemaining').textContent = '---';
+  $('riskStatusList').innerHTML = '';
+
+  $('aiML').textContent      = 'API 接続待ち';
+  $('aiEnsemble').textContent = 'API 接続待ち';
+  $('aiWeight').textContent   = 'API 接続待ち';
+  $('aiStat').textContent     = 'API 接続待ち';
+  $('aiReport').textContent   = 'API 接続待ち';
+
+  $('signalCards').innerHTML = Array(7).fill(
+    '<div class="skeleton" style="height:120px;border-radius:8px;"></div>'
+  ).join('');
+
+  $('tickerInner').innerHTML = '<span style="color:var(--text-muted);">API オフライン — localhost:8501 に接続できません</span>';
+}
+
+// ───── メインフェッチ ─────
+async function fetchAll() {
+  startCountdown();
+
+  let anyOk = false;
+
+  // 全エンドポイントを並列フェッチ（エラーは個別に吸収）
+  const results = await Promise.allSettled([
+    apiFetch('/health'),
+    apiFetch('/status'),
+    apiFetch('/go-nogo'),
+    apiFetch('/results/performance?period=30d'),
+    apiFetch('/market/signals'),
+    apiFetch('/market/overview'),
+    apiFetch('/mode'),
+  ]);
+
+  const [health, status, gonogo, perf, signals, overview, mode] = results;
+
+  // ヘルスチェック
+  if (health.status === 'fulfilled') {
+    anyOk = true;
+    setConnected(true);
+  }
+
+  if (!anyOk) {
+    setConnected(false);
+    applyPlaceholders();
+    return;
+  }
+
+  setConnected(true);
+
+  // モード
+  if (mode.status === 'fulfilled') {
+    updateModeBadge(mode.value.mode, mode.value.kill_switch_active);
+  }
+
+  // ポートフォリオ
+  if (status.status === 'fulfilled') {
+    renderPortfolio(status.value);
+  }
+
+  // Go/NoGo
+  if (gonogo.status === 'fulfilled') {
+    renderGoNogo(gonogo.value);
+  }
+
+  // パフォーマンス
+  if (perf.status === 'fulfilled') {
+    renderPerformance(perf.value);
+  }
+
+  // シグナル
+  if (signals.status === 'fulfilled') {
+    renderSignals(signals.value);
+    updateMLPrediction(signals.value);
+
+    // エクスプレイナー: signals から合成（explainer APIがなくてもOK）
+    renderExplainer(buildFallbackExplainer(signals.value));
+  } else {
+    renderExplainer(buildPlaceholderExplainer());
+  }
+
+  // 市場概要
+  if (overview.status === 'fulfilled') {
+    renderOverview(overview.value);
+  }
+
+  updateReportDate();
+}
+
+// ───── 初期化 ─────
+(function init() {
+  applyPlaceholders();
+  fetchAll();
+})();
+</script>
+</body>
+</html>

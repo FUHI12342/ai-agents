@@ -1,0 +1,93 @@
+graph TB
+    subgraph DS["Data Sources"]
+        BINANCE["Binance API"]
+        YAHOO["Yahoo Finance"]
+        JQUANTS["J-Quants API"]
+        EDINET["EDINET API v2"]
+        NEWS["News Sentiment"]
+    end
+
+    subgraph DL["Data Layer"]
+        UPDATER["Data Updater"]
+        CSV[("CSV Storage")]
+        MODELS[("ML Models")]
+    end
+
+    subgraph SE["Strategy Engine"]
+        MA["MA Cross"]
+        MACD["MACD + RSI"]
+        BB["BB + RSI + ADX"]
+        DM["Dual Momentum"]
+        ATR["ATR Breakout"]
+        LGB["LightGBM GPU"]
+        ENS["Ensemble Voter"]
+    end
+
+    subgraph EVAL["Evaluation System"]
+        WF["Walk-Forward"]
+        MC["Monte Carlo"]
+        DSR["Deflated Sharpe"]
+        METRICS["Metrics"]
+    end
+
+    subgraph BK["Broker Layer"]
+        PAPER["Paper Broker"]
+        CCXT["CCXT Binance"]
+        BF["bitFlyer"]
+        KABU["kabuStation"]
+        MOOMOO["moomoo"]
+        ALP["Alpaca"]
+    end
+
+    subgraph RM["Risk Management"]
+        RISK["Risk Guard"]
+        GONOGO["Go/NoGo"]
+        KILL["Kill Switch"]
+    end
+
+    subgraph APILAYER["FastAPI :8501"]
+        SERVER["server.py"]
+        STATUS["/status"]
+        RESULTS["/results"]
+        CONTROL["/control"]
+        MARKET["/market"]
+    end
+
+    subgraph SH["SHANON"]
+        SHANON["SHANON :8000"]
+        SKILL["skill_trader.py"]
+    end
+
+    BINANCE --> UPDATER
+    YAHOO --> UPDATER
+    JQUANTS --> UPDATER
+    EDINET --> UPDATER
+    NEWS --> UPDATER
+    UPDATER --> CSV
+
+    CSV --> MA & MACD & BB & DM & ATR & LGB
+    LGB <--> MODELS
+    MA & MACD & BB & DM & ATR & LGB --> ENS
+
+    ENS --> WF & MC & DSR & METRICS
+    ENS --> RISK
+    RISK --> GONOGO
+    GONOGO --> PAPER & CCXT & BF & KABU & MOOMOO & ALP
+    KILL -.-> RISK
+
+    PAPER & CCXT & BF & KABU & MOOMOO & ALP --> SERVER
+    WF & MC & DSR & METRICS --> SERVER
+
+    SERVER --> STATUS & RESULTS & CONTROL & MARKET
+
+    SHANON --> SKILL
+    SKILL --> SERVER
+
+    style DS fill:#1a3a5c,color:#fff
+    style DL fill:#1a4a2a,color:#fff
+    style SE fill:#3a2a5c,color:#fff
+    style EVAL fill:#3a1a1a,color:#fff
+    style BK fill:#1a3a3a,color:#fff
+    style RM fill:#4a2a1a,color:#fff
+    style APILAYER fill:#2a2a4a,color:#fff
+    style SH fill:#2a3a1a,color:#fff

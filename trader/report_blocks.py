@@ -39,7 +39,7 @@ def render_min_lot_live_gonogo_email() -> str:
     latest_daily_log = get_latest_file("daily_run_*.log", logs_dir)
 
     go_nogo_latest = base_dir / "go_nogo_latest.txt"
-    paper_state = Path(r"D:\ai-data\paper_state.json")
+    paper_state = Path(r"C:\ai-data\paper_state.json")
     live_ledgers = list(base_dir.glob("live_*history*.csv"))
     reconcile_latest = base_dir / "reconcile_latest.json"
 

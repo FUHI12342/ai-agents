@@ -101,7 +101,7 @@ def main() -> int:
     p.add_argument("--timeframe", default="1h")
     p.add_argument("--steps", type=int, default=500, help="How many candles to fetch (plus lookback)")
     p.add_argument("--jpy-per-usdt", type=float, default=150.0)
-    p.add_argument("--state-file", default=r"D:\ai-data\paper_state.json")
+    p.add_argument("--state-file", default=r"C:\ai-data\paper_state.json")
     p.add_argument("--out-dir", default=os.path.join("trader", "reports"))
     args = p.parse_args()
 

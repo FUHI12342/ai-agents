@@ -85,9 +85,9 @@ def main() -> int:
     p.add_argument("--fee-rate", type=float, default=0.001)
     p.add_argument("--slippage-bps", type=float, default=10.0)
     p.add_argument("--jpy-per-usdt", type=float, default=150.0)
-    p.add_argument("--state-file", default=r"D:\ai-data\paper_state_yahoo.json")
+    p.add_argument("--state-file", default=r"C:\ai-data\paper_state_yahoo.json")
     p.add_argument("--out-dir", default=os.path.join("trader", "reports"))
-    p.add_argument("--data-dir", default=r"D:\ai-data\trader\data")
+    p.add_argument("--data-dir", default=r"C:\ai-data\trader\data")
     args = p.parse_args()
 
     symbols = [s.strip() for s in args.symbols.split(",") if s.strip()]

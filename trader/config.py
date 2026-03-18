@@ -12,9 +12,33 @@ except ImportError:
 BASE_DIR = Path(__file__).parent
 
 # データ・ログ・モデルの保存先
-DATA_DIR = Path(r"D:\ai-data\trader\data")
-LOG_DIR = Path(r"D:\ai-data\trader\logs")
-MODELS_DIR = Path(r"D:\ai-data\trader\models")
+DATA_DIR = Path(r"C:\ai-data\trader\data")
+LOG_DIR = Path(r"C:\ai-data\trader\logs")
+MODELS_DIR = Path(r"C:\ai-data\trader\models")
+REPORTS_DIR = Path(r"C:\ai-data\trader\reports")
+EVALUATION_DIR = Path(r"C:\ai-data\trader\evaluation")
+
+# J-Quants API
+JQUANTS_MAIL = os.getenv("JQUANTS_MAIL", "")
+JQUANTS_PASSWORD = os.getenv("JQUANTS_PASSWORD", "")
+JQUANTS_REFRESH_TOKEN = os.getenv("JQUANTS_REFRESH_TOKEN", "")
+
+# EDINET API
+EDINET_API_KEY = os.getenv("EDINET_API_KEY", "")
+
+# kabuStation API (au カブコム証券)
+KABU_API_KEY = os.getenv("KABU_API_KEY", "")
+KABU_API_PASSWORD = os.getenv("KABU_API_PASSWORD", "")
+
+# moomoo (富途証券) API
+MOOMOO_HOST = os.getenv("MOOMOO_HOST", "127.0.0.1")
+MOOMOO_PORT = int(os.getenv("MOOMOO_PORT", "11111"))
+MOOMOO_TRADING_ENV = os.getenv("MOOMOO_TRADING_ENV", "SIMULATE")  # SIMULATE | REAL
+
+# Alpaca API (US株・暗号資産)
+ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "")
+ALPACA_API_SECRET = os.getenv("ALPACA_API_SECRET", "")
+ALPACA_BASE_URL = os.getenv("ALPACA_BASE_URL", "https://paper-api.alpaca.markets")
 
 INITIAL_CAPITAL = 10_000  # 最初の資金（円）
 FEE_RATE = 0.0005         # 手数料率の仮値
@@ -164,5 +188,5 @@ def load_config() -> TraderConfig:
     return TraderConfig()
 
 # フォルダが無ければ作る
-for p in [DATA_DIR, LOG_DIR, MODELS_DIR]:
+for p in [DATA_DIR, LOG_DIR, MODELS_DIR, REPORTS_DIR, EVALUATION_DIR]:
     p.mkdir(parents=True, exist_ok=True)
