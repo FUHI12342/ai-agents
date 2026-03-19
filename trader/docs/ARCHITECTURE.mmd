@@ -2,55 +2,95 @@ graph TB
     subgraph DS["Data Sources"]
         BINANCE["Binance API"]
         YAHOO["Yahoo Finance"]
-        JQUANTS["J-Quants API"]
-        EDINET["EDINET API v2"]
-        NEWS["News Sentiment"]
+        JQUANTS["J-Quants v2"]
+        EDINET["EDINET API"]
+        NEWSAPI["NewsAPI/RSS"]
+        GTREND["Google Trends"]
     end
 
     subgraph DL["Data Layer"]
         UPDATER["Data Updater"]
-        CSV[("CSV Storage")]
+        CSV[("CSV 1d/4h")]
         MODELS[("ML Models")]
+        CACHE[("Trend Cache")]
     end
 
-    subgraph SE["Strategy Engine"]
-        MA["MA Cross"]
-        MACD["MACD + RSI"]
-        BB["BB + RSI + ADX"]
-        DM["Dual Momentum"]
-        ATR["ATR Breakout"]
-        LGB["LightGBM GPU"]
-        ENS["Ensemble Voter"]
+    subgraph SE["Strategy Engine - 11 Strategies"]
+        direction LR
+        subgraph RULE["Rule-Based"]
+            MA["MA Cross"]
+            MACD["MACD+RSI"]
+            BB["BB+RSI+ADX"]
+            DM["Dual Momentum"]
+            ATR["ATR Breakout"]
+        end
+        subgraph ML["Machine Learning"]
+            LGB["LightGBM GPU"]
+            LSTM["BiLSTM+Attn"]
+            RL["RL PPO Agent"]
+        end
+        subgraph META["Meta Strategies"]
+            SENT["Sentiment Filter"]
+            RENS["Regime Ensemble"]
+            ENS["Ensemble Voter"]
+        end
     end
 
-    subgraph EVAL["Evaluation System"]
+    subgraph AI["AI Models - RTX 4070 Ti Super"]
+        HMM["HMM Regime"]
+        GNN["GNN Sector GAT"]
+        LGBM["LightGBM CUDA"]
+        LSTMM["LSTM PyTorch"]
+        PPO["PPO sb3"]
+    end
+
+    subgraph EVAL["Evaluation"]
         WF["Walk-Forward"]
-        MC["Monte Carlo"]
-        DSR["Deflated Sharpe"]
-        METRICS["Metrics"]
+        MCS["Monte Carlo"]
+        CPCV["CPCV"]
+        PSR["PSR/DSR"]
     end
 
-    subgraph BK["Broker Layer"]
+    subgraph RISK["Risk Management"]
+        RMON["VaR/CVaR Monitor"]
+        GUARD["Risk Guard"]
+        KILLS["Kill Switch"]
+    end
+
+    subgraph PORT["Portfolio"]
+        OPT["PyPortfolioOpt"]
+        CORR["Correlation"]
+        BL["Black-Litterman"]
+    end
+
+    subgraph BK["Brokers"]
         PAPER["Paper Broker"]
-        CCXT["CCXT Binance"]
+        CCXT["Binance CCXT"]
         BF["bitFlyer"]
         KABU["kabuStation"]
-        MOOMOO["moomoo"]
-        ALP["Alpaca"]
+        MOO["moomoo"]
+        ALP["Alpaca $100k"]
     end
 
-    subgraph RM["Risk Management"]
-        RISK["Risk Guard"]
-        GONOGO["Go/NoGo"]
-        KILL["Kill Switch"]
+    subgraph LOOP["Auto Trading Loop"]
+        PTL["paper_trade_loop.py"]
+        SCHED["Task Scheduler x4/day"]
     end
 
-    subgraph APILAYER["FastAPI :8501"]
-        SERVER["server.py"]
-        STATUS["/status"]
-        RESULTS["/results"]
-        CONTROL["/control"]
-        MARKET["/market"]
+    subgraph API["FastAPI :8501"]
+        DASH["Dashboard"]
+        STAT["/status"]
+        RES["/results"]
+        RISKEP["/risk"]
+        GAMEEP["/game"]
+        EXPL["/explainer"]
+    end
+
+    subgraph GAME["Game Mode"]
+        XP["XP/Level System"]
+        ACH["20 Achievements"]
+        CHAL["Daily Challenges"]
+        GDASH["Game Dashboard"]
     end
 
     subgraph SH["SHANON"]
@@ -58,36 +98,39 @@ graph TB
         SKILL["skill_trader.py"]
     end
 
-    BINANCE --> UPDATER
-    YAHOO --> UPDATER
-    JQUANTS --> UPDATER
-    EDINET --> UPDATER
-    NEWS --> UPDATER
+    DS --> UPDATER
+    GTREND --> CACHE
     UPDATER --> CSV
+    CSV --> SE
+    AI --> SE
 
-    CSV --> MA & MACD & BB & DM & ATR & LGB
-    LGB <--> MODELS
-    MA & MACD & BB & DM & ATR & LGB --> ENS
+    SE --> EVAL
+    SE --> RISK
+    SE --> PORT
+    RISK --> LOOP
+    PORT --> LOOP
+    LOOP --> BK
+    LOOP --> GAME
 
-    ENS --> WF & MC & DSR & METRICS
-    ENS --> RISK
-    RISK --> GONOGO
-    GONOGO --> PAPER & CCXT & BF & KABU & MOOMOO & ALP
-    KILL -.-> RISK
-
-    PAPER & CCXT & BF & KABU & MOOMOO & ALP --> SERVER
-    WF & MC & DSR & METRICS --> SERVER
-
-    SERVER --> STATUS & RESULTS & CONTROL & MARKET
+    BK --> API
+    EVAL --> API
+    RISK --> API
+    GAME --> API
 
     SHANON --> SKILL
-    SKILL --> SERVER
+    SKILL --> API
+    SCHED --> PTL
+    PTL --> LOOP
 
     style DS fill:#1a3a5c,color:#fff
     style DL fill:#1a4a2a,color:#fff
     style SE fill:#3a2a5c,color:#fff
+    style AI fill:#4a1a4a,color:#fff
     style EVAL fill:#3a1a1a,color:#fff
+    style RISK fill:#4a2a1a,color:#fff
+    style PORT fill:#1a4a4a,color:#fff
     style BK fill:#1a3a3a,color:#fff
-    style RM fill:#4a2a1a,color:#fff
-    style APILAYER fill:#2a2a4a,color:#fff
+    style LOOP fill:#2a4a1a,color:#fff
+    style API fill:#2a2a4a,color:#fff
+    style GAME fill:#4a3a1a,color:#fff
     style SH fill:#2a3a1a,color:#fff

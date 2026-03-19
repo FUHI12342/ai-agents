@@ -13,8 +13,18 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import HTMLResponse
 
 router = APIRouter()
+
+
+@router.get("/game/dashboard", response_class=HTMLResponse)
+async def game_dashboard():
+    """ゲームモード ダッシュボードHTMLを返す。"""
+    html_path = Path(__file__).parent.parent / "game" / "dashboard_game.html"
+    if not html_path.exists():
+        raise HTTPException(status_code=404, detail="Game dashboard HTML not found")
+    return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
 GAME_STATE_PATH = Path("C:/ai-data/trader/game_state.json")
 
