@@ -19,6 +19,9 @@ from .ensemble import EnsembleStrategy
 from .lightgbm_pred import LightGBMPredStrategy
 from .regime_detector import RegimeDetector, RegimeState, MarketRegime
 from .regime_ensemble import RegimeEnsembleStrategy
+from .rl_strategy import RLStrategy
+from .sentiment_filter import SentimentFilterStrategy
+from .lstm_strategy import LSTMPredStrategy
 
 
 class _MACrossAdapter:
@@ -60,6 +63,9 @@ STRATEGY_REGISTRY: Dict[str, Type] = {
     "ensemble": EnsembleStrategy,
     "lightgbm_pred": LightGBMPredStrategy,
     "regime_ensemble": RegimeEnsembleStrategy,
+    "rl_ppo": RLStrategy,
+    "sentiment_filter": SentimentFilterStrategy,
+    "lstm_pred": LSTMPredStrategy,
 }
 
 
@@ -93,4 +99,7 @@ __all__ = [
     "RegimeState",
     "MarketRegime",
     "RegimeEnsembleStrategy",
+    "RLStrategy",
+    "SentimentFilterStrategy",
+    "LSTMPredStrategy",
 ]
