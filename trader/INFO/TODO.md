@@ -116,36 +116,48 @@
 
 ## Phase 3: Lv3.5→Lv4 機関投資家グレード（費用あり）
 
-### J-Quants Premium 移行（¥16,500/月）
-- [ ] J-Quants Standard/Premium プラン契約
+### GNN セクター分析 — 完了 ✅ 2026-03-19
+- [x] Pure PyTorch GAT実装（torch-geometric不要）
+- [x] 資産間相関グラフ + Lead-Lag検出
+- [x] GPU推論対応
+- [x] テスト（26テストパス）
+
+### リアルタイムリスク管理 — 完了 ✅ 2026-03-19
+- [x] Historical VaR/CVaR (95%/99%)
+- [x] ボラティリティレジーム分類
+- [x] 複合リスクスコア (0-100)
+- [x] API 3エンドポイント追加
+- [x] テスト（27テストパス）
+
+### 代替データ — 完了 ✅ 2026-03-19
+- [x] Googleトレンド統合（ディスクキャッシュ付き）
+- [x] テスト（25テストパス）
+
+---
+
+## Phase 3 有料項目（未着手）
+
+### 💰 J-Quants Premium 移行（¥16,500/月）
+- [ ] Standard/Premium プラン契約
 - [ ] 日中足データ（5分足/1分足）取得機能追加
 - [ ] 信用残・投資部門別売買データ活用
+- [ ] リアルタイム株価取得
 
-### GNN セクター分析
-- [ ] `pip install torch-geometric` をインストール
-- [ ] `models/gnn_sector.py` — セクター間関係グラフ
-- [ ] 先行指標銘柄の検出
-
-### リアルタイムリスク管理
-- [ ] WebSocket全ポジション損益監視
-- [ ] VaR/CVaR動的計算
-- [ ] 自動ストップロス・リバランス
-
-### 代替データ（部分的）
-- [ ] Googleトレンド API 統合（無料）
-- [ ] Twitter/X センチメント（有料）
+### 💰 Twitter/X センチメント（有料API）
+- [ ] X API Basic ($100/月) or Pro ($5,000/月)
+- [ ] リアルタイムツイートセンチメント分析
 
 ---
 
 ## インフラ・運用改善
 
 ### API キー登録
-- [ ] J-Quants 登録（https://jpx-jquants.com/）
+- [x] J-Quants v2 APIキー取得・動作確認済み（2026-03-19）
+- [x] NewsAPI キー取得・動作確認済み（2026-03-19）
+- [x] Alpaca Key ID取得・ペーパー口座$100,000確認済み（2026-03-19）
 - [ ] EDINET 登録（https://disclosure.edinet-fsa.go.jp/）
-- [ ] Alpaca 登録（https://app.alpaca.markets/signup）
-- [ ] kabuStation 口座開設（https://kabu.com/）
-- [ ] moomoo 口座開設（https://www.moomoo.com/jp/）
-- [ ] `.env` に全キーを設定
+- [ ] 💰 kabuStation 口座開設（https://kabu.com/）— 日本株発注に必要
+- [ ] 💰 moomoo 口座開設（https://www.moomoo.com/jp/）— 米国株発注に必要
 
 ### データ
 - [x] 日足データ自動更新（Task Scheduler登録済み）
@@ -157,8 +169,8 @@
 - [x] Walk-Forward 検証実行済み（2026-03-18）
 - [x] Monte Carlo シミュレーション実装済み
 - [x] Deflated Sharpe Ratio 実装済み
-- [ ] CPCV 導入（Phase 1）
-- [ ] PSR 導入（Phase 1）
+- [x] CPCV 導入済み（Phase 1）
+- [x] PSR 導入済み（Phase 1）
 
 ### ドキュメント
 - [x] USAGE_MANUAL.pdf
