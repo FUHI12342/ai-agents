@@ -68,54 +68,37 @@
 
 ## Phase 2: Lv3→Lv3.5 深層学習+強化学習（費用 ¥0）
 
-### ★★★★☆ 強化学習（PPO/SAC）— 1-3ヶ月
+### ★★★★☆ 強化学習（PPO/SAC）— 完了 ✅ 2026-03-19
 > 目的: ポートフォリオ配分を動的に最適化する自律的エージェント
 
-- [ ] `pip install stable-baselines3 gymnasium` をインストール
-- [ ] `pip install finrl` をインストール（オプション）
-- [ ] `rl/trading_env.py` — カスタムGymnasium環境
-  - [ ] 観測空間: OHLCV + テクニカル指標 + ポートフォリオ状態
-  - [ ] 行動空間: 各資産の配分比率（連続値）
-  - [ ] 報酬関数: リスク調整済みリターン（Sharpe比ベース）
-  - [ ] 取引コスト・スリッページを環境に組み込み
-- [ ] `rl/train_agent.py` — エージェント訓練スクリプト
-  - [ ] PPO (Proximal Policy Optimization) — 安定した学習
-  - [ ] SAC (Soft Actor-Critic) — 探索と活用のバランス
-  - [ ] GPU訓練（RTX 4070 Ti Super活用）
-- [ ] `rl/evaluate_agent.py` — エージェント評価
-  - [ ] Walk-Forward でRL vs ルールベース比較
-  - [ ] Monte Carlo でロバスト性検証
-- [ ] `strategies/rl_strategy.py` — RL戦略をSTRATEGY_REGISTRYに登録
-- [ ] テスト作成（`tests/test_rl_trading_env.py`）
+- [x] `pip install stable-baselines3 gymnasium` インストール済み
+- [x] `rl/trading_env.py` — マルチアセットGymnasium環境
+  - [x] 11特徴量/資産 + ポートフォリオ状態
+  - [x] Sharpe/Sortino/Returns 3種類の報酬関数
+  - [x] 50%ドローダウンで自動終了
+- [x] `rl/train_agent.py` — PPO/SAC訓練スクリプト
+  - [x] GPU訓練（RTX 4070 Ti Super）
+  - [x] VecNormalize + EvalCallback + チェックポイント
+- [x] `rl/evaluate_agent.py` — Walk-Forward評価
+- [x] `strategies/rl_strategy.py` → STRATEGY_REGISTRY "rl_ppo"
+- [x] 訓練済みモデル: `ppo_trader.zip` (50k steps)
+- [x] テスト作成（`tests/test_rl.py` — 52テストパス）
 
-### ★★★☆☆ NLP感情分析（EDINET）— 2-4週間
+### ★★★☆☆ NLP感情分析（EDINET）— 完了 ✅ 2026-03-19
 > 目的: 開示文書の感情をスコア化し、シグナルフィルターとして活用
 
-- [ ] `nlp/sentiment_analyzer.py` 新規作成
-  - [ ] EDINET APIから決算短信PDFを自動取得
-  - [ ] PDFテキスト抽出（pdfplumber / PyMuPDF）
-  - [ ] 感情スコア計算（2方式）
-    - [ ] キーワードベース（高速、API不要）
-    - [ ] ローカルLLM（Ollama + Qwen2.5-7B、高精度）
-  - [ ] スコアを `-1.0`（悲観）〜 `+1.0`（楽観）で出力
-- [ ] `nlp/news_analyzer.py` — ニュース記事の感情分析
-  - [ ] NewsAPI / RSS フィードから記事取得
-  - [ ] 銘柄名でフィルタリング
-  - [ ] 感情スコアを時系列で記録
-- [ ] `strategies/sentiment_filter.py` — 感情フィルター戦略
-  - [ ] 既存シグナルに感情スコアを乗算（負の感情時はシグナル抑制）
-  - [ ] STRATEGY_REGISTRY に登録
-- [ ] データソース: `data_sources/edinet.py`（既存）を活用
-- [ ] テスト作成（`tests/test_sentiment_analyzer.py`）
+- [x] `nlp/sentiment_analyzer.py` — EN+JA 60+キーワード辞書 + Ollama LLMモード
+- [x] `nlp/news_analyzer.py` — NewsAPI/RSS/Fear&Greed統合タイムライン
+- [x] `strategies/sentiment_filter.py` → STRATEGY_REGISTRY "sentiment_filter"
+- [x] テスト作成（`tests/test_nlp.py` — 40テストパス）
 
-### ★★★☆☆ LSTM/Transformer — 1-3ヶ月
+### ★★★☆☆ LSTM/Transformer — 完了 ✅ 2026-03-19
 > 目的: 深層学習モデルで時系列パターンを学習し、予測精度を向上
 
-- [ ] `pip install torch` (GPU版) をインストール
-- [ ] `models/lstm_predictor.py` 新規作成
-  - [ ] Bi-directional LSTM + Attention
-  - [ ] 入力: 過去60日のOHLCV + テクニカル指標
-  - [ ] 出力: 翌日リターンの方向（分類）or 値（回帰）
+- [x] PyTorch 2.10.0+cu126 (GPU) インストール済み
+- [x] `models/lstm_predictor.py` — BiLSTMAttention (双方向LSTM + Attention + FC)
+  - [x] 14特徴量、シーケンス長60
+  - [x] GPU訓練 (RTX 4070 Ti Super)
   - [ ] GPU訓練（RTX 4070 Ti Super、16GB VRAM）
 - [ ] `models/tft_predictor.py` — Temporal Fusion Transformer
   - [ ] Google提案のLSTM+Transformer ハイブリッドモデル
