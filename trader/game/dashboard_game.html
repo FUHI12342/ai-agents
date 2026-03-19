@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Multi-Trader ゲームダッシュボード</title>
+<style>
+  :root {
+    --bg: #0d0d1a;
+    --panel: #1a1a2e;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --gold: #fbbf24;
+    --green: #10b981;
+    --red: #ef4444;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.6rem;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 24px;
+    letter-spacing: 2px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .panel h2 {
+    font-size: 0.9rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 14px;
+  }
+
+  /* ── Player card ── */
+  .player-card {
+    text-align: center;
+  }
+  .player-avatar {
+    font-size: 4rem;
+    margin-bottom: 8px;
+  }
+  .player-title {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .player-level {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .xp-bar-wrap {
+    margin: 14px 0 8px;
+  }
+  .xp-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .xp-bar-bg {
+    background: #2d2d4a;
+    border-radius: 99px;
+    height: 12px;
+    overflow: hidden;
+  }
+  .xp-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.6s ease;
+  }
+  .stats-row {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 16px;
+    gap: 8px;
+  }
+  .stat-item { text-align: center; }
+  .stat-value {
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  .stat-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* ── Streak & PnL ── */
+  .streak-fire { font-size: 2.5rem; }
+  .streak-count {
+    font-size: 3rem;
+    font-weight: 900;
+    color: var(--gold);
+    line-height: 1;
+  }
+  .pnl-value {
+    font-size: 2.2rem;
+    font-weight: 700;
+  }
+  .pnl-pos { color: var(--green); }
+  .pnl-neg { color: var(--red); }
+  .pnl-zero { color: var(--muted); }
+
+  /* ── Achievements ── */
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .ach-badge {
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 8px;
+    cursor: default;
+    transition: transform 0.15s;
+  }
+  .ach-badge:hover { transform: scale(1.1); }
+  .ach-badge.unlocked {
+    background: linear-gradient(135deg, #1e1b4b, #312e81);
+    border: 1px solid var(--accent);
+  }
+  .ach-badge.locked {
+    background: #1a1a2e;
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+  .ach-icon { font-size: 1.5rem; }
+  .ach-name {
+    font-size: 0.55rem;
+    color: var(--muted);
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+  .ach-badge.unlocked .ach-name { color: var(--text); }
+
+  /* ── Daily challenges ── */
+  .challenge-item {
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .challenge-item:last-child { border-bottom: none; margin-bottom: 0; }
+  .challenge-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .challenge-desc { font-size: 0.85rem; }
+  .challenge-reward {
+    font-size: 0.75rem;
+    color: var(--gold);
+    font-weight: 600;
+  }
+  .ch-bar-bg {
+    background: #2d2d4a;
+    border-radius: 99px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .ch-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--green), var(--accent2));
+    transition: width 0.4s;
+  }
+  .ch-bar-complete {
+    background: linear-gradient(90deg, var(--gold), #f59e0b) !important;
+  }
+  .challenge-status {
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .challenge-status.done { color: var(--green); font-weight: 600; }
+
+  /* ── Motivational message ── */
+  .motivational {
+    text-align: center;
+    padding: 16px;
+    background: linear-gradient(135deg, #1e1b4b44, #0c4a6e44);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    color: var(--accent2);
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Win rate ring ── */
+  .ring-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+  }
+  .ring-svg { transform: rotate(-90deg); }
+  .ring-text {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+  .ring-sub { font-size: 0.7rem; color: var(--muted); }
+
+  /* ── Refresh ── */
+  .refresh-btn {
+    display: block;
+    margin: 20px auto 0;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 24px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .refresh-btn:hover { opacity: 0.85; }
+  .last-updated {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .spinner {
+    display: none;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .loading .spinner { display: block; }
+</style>
+</head>
+<body>
+<h1>🎮 AI Multi-Trader ゲームモード</h1>
+<div class="grid" id="dashboard">
+
+  <!-- プレイヤーカード -->
+  <div class="panel player-card">
+    <h2>プレイヤー</h2>
+    <div class="player-avatar" id="avatar">🧑‍💼</div>
+    <div class="player-title" id="player-title">見習いトレーダー</div>
+    <div class="player-level">Lv. <span id="level">1</span></div>
+    <div class="xp-bar-wrap">
+      <div class="xp-label">
+        <span>XP</span>
+        <span><span id="xp">0</span> / <span id="xp-next">100</span></span>
+      </div>
+      <div class="xp-bar-bg">
+        <div class="xp-bar-fill" id="xp-bar" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-item">
+        <div class="stat-value" id="stat-trades">0</div>
+        <div class="stat-label">取引回数</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="stat-win">0%</div>
+        <div class="stat-label">勝率</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="stat-login">0</div>
+        <div class="stat-label">連続ログイン</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 連勝 & 損益 -->
+  <div class="panel">
+    <h2>連勝 & 損益</h2>
+    <div style="text-align:center; margin-bottom: 16px;">
+      <div class="streak-fire" id="streak-icon">🔥</div>
+      <div class="streak-count" id="streak">0</div>
+      <div style="font-size:0.75rem; color:var(--muted)">連勝中（最高: <span id="best-streak">0</span>）</div>
+    </div>
+    <hr style="border-color:var(--border); margin: 12px 0;">
+    <div style="text-align:center;">
+      <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px">累計損益</div>
+      <div class="pnl-value" id="pnl">+0.00</div>
+    </div>
+  </div>
+
+  <!-- 実績 -->
+  <div class="panel" style="grid-column: span 2;">
+    <h2>実績 (<span id="ach-count">0</span>/<span id="ach-total">20</span>)</h2>
+    <div class="ach-grid" id="ach-grid">
+      <!-- populated by JS -->
+    </div>
+  </div>
+
+  <!-- デイリーチャレンジ -->
+  <div class="panel">
+    <h2>デイリーチャレンジ 📅</h2>
+    <div id="challenges">
+      <div style="color:var(--muted);font-size:0.8rem;">読み込み中...</div>
+    </div>
+  </div>
+
+  <!-- 勝率リング -->
+  <div class="panel">
+    <h2>パフォーマンス</h2>
+    <div class="ring-wrap">
+      <svg width="100" height="100" class="ring-svg">
+        <circle cx="50" cy="50" r="40" fill="none" stroke="#2d2d4a" stroke-width="10"/>
+        <circle cx="50" cy="50" r="40" fill="none" stroke="#06b6d4" stroke-width="10"
+          stroke-dasharray="251.2" stroke-dashoffset="251.2"
+          id="win-ring" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="ring-text" id="win-rate-display">0%</div>
+        <div class="ring-sub">勝率</div>
+        <div style="margin-top:10px; font-size:0.75rem; color:var(--muted)">
+          最高 <span id="best-pnl">+0.00</span>
+        </div>
+        <div style="font-size:0.75rem; color:var(--muted)">
+          最悪 <span id="worst-pnl">0.00</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モチベーションメッセージ -->
+  <div class="panel" style="grid-column: 1 / -1;">
+    <div class="motivational" id="motivational">マーケットを攻略しよう！🎯</div>
+  </div>
+
+</div>
+
+<button class="refresh-btn" onclick="refresh()">データ更新</button>
+<div class="last-updated" id="last-updated"></div>
+<div class="spinner" id="spinner">読み込み中...</div>
+
+<script>
+const API_BASE = "http://localhost:8501/api/trader";
+
+function fmt(val) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return "0.00";
+  return (n >= 0 ? "+" : "") + n.toFixed(2);
+}
+
+function pnlClass(val) {
+  if (val > 0) return "pnl-pos";
+  if (val < 0) return "pnl-neg";
+  return "pnl-zero";
+}
+
+async function fetchJSON(path) {
+  const res = await fetch(API_BASE + path);
+  if (!res.ok) throw new Error(res.statusText);
+  return res.json();
+}
+
+async function loadStatus() {
+  const data = await fetchJSON("/game/status");
+
+  document.getElementById("player-title").textContent = data.title;
+  document.getElementById("level").textContent = data.level;
+  document.getElementById("xp").textContent = data.xp;
+  document.getElementById("xp-next").textContent = data.xp_to_next_level;
+  document.getElementById("xp-bar").style.width = data.xp_progress_pct + "%";
+  document.getElementById("stat-trades").textContent = data.total_trades;
+  document.getElementById("stat-win").textContent = data.win_rate + "%";
+  document.getElementById("stat-login").textContent = data.login_streak;
+
+  document.getElementById("streak").textContent = data.current_streak;
+  document.getElementById("best-streak").textContent = data.best_streak;
+  const streakIcon = data.current_streak >= 10 ? "🏆" :
+                     data.current_streak >= 5  ? "⚡" :
+                     data.current_streak >= 3  ? "🔥" : "🎯";
+  document.getElementById("streak-icon").textContent = streakIcon;
+
+  const pnlEl = document.getElementById("pnl");
+  pnlEl.textContent = fmt(data.total_pnl) + " USDT";
+  pnlEl.className = "pnl-value " + pnlClass(data.total_pnl);
+
+  document.getElementById("win-rate-display").textContent = data.win_rate + "%";
+  const circumference = 251.2;
+  const offset = circumference - (data.win_rate / 100) * circumference;
+  document.getElementById("win-ring").style.strokeDashoffset = offset;
+
+  document.getElementById("best-pnl").textContent = fmt(data.best_trade_pnl);
+  document.getElementById("worst-pnl").textContent = fmt(data.worst_trade_pnl);
+}
+
+async function loadAchievements() {
+  const data = await fetchJSON("/game/achievements");
+  document.getElementById("ach-count").textContent = data.unlocked_count;
+  document.getElementById("ach-total").textContent = data.total;
+
+  const grid = document.getElementById("ach-grid");
+  grid.innerHTML = "";
+
+  const all = [...data.unlocked, ...data.locked];
+  all.forEach(ach => {
+    const div = document.createElement("div");
+    div.className = "ach-badge " + (ach.unlocked ? "unlocked" : "locked");
+    div.title = ach.name + "\n" + ach.description + (ach.unlocked ? "\n✅ 解除済み" : "\n🔒 未解除");
+    div.innerHTML = `<div class="ach-icon">${ach.icon}</div><div class="ach-name">${ach.name}</div>`;
+    grid.appendChild(div);
+  });
+}
+
+async function loadChallenges() {
+  const data = await fetchJSON("/game/challenges");
+  const container = document.getElementById("challenges");
+  container.innerHTML = "";
+
+  if (!data.challenges || data.challenges.length === 0) {
+    container.innerHTML = '<div style="color:var(--muted);font-size:0.8rem;">チャレンジなし</div>';
+    return;
+  }
+
+  data.challenges.forEach(ch => {
+    const progress = ch.target > 0 ? Math.min(ch.current / ch.target * 100, 100) : 0;
+    const div = document.createElement("div");
+    div.className = "challenge-item";
+    div.innerHTML = `
+      <div class="challenge-top">
+        <div class="challenge-desc">${ch.completed ? "✅ " : ""}${ch.description}</div>
+        <div class="challenge-reward">+${ch.xp_reward} XP</div>
+      </div>
+      <div class="ch-bar-bg">
+        <div class="ch-bar-fill ${ch.completed ? 'ch-bar-complete' : ''}"
+          style="width:${progress}%"></div>
+      </div>
+      <div class="challenge-status ${ch.completed ? 'done' : ''}">
+        ${ch.completed ? "完了！" : ch.current + " / " + ch.target}
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+async function loadMotivational() {
+  try {
+    const data = await fetchJSON("/game/status");
+    // display フィールドから最後の行（メッセージ）を取得
+    const lines = (data.display || "").split("\n").filter(l => l.trim());
+    const msgLine = lines.find(l => l.includes("║") && !l.includes("Lv.") &&
+      !l.includes("XP") && !l.includes("取引") && !l.includes("損益") &&
+      !l.includes("連勝") && !l.includes("実績") && !l.includes("ログイン") &&
+      l.replace(/║/g, "").trim().length > 0);
+    if (msgLine) {
+      document.getElementById("motivational").textContent =
+        msgLine.replace(/║/g, "").replace(/╔|╚|═/g, "").trim();
+    }
+  } catch (e) { /* ignore */ }
+}
+
+async function refresh() {
+  document.getElementById("spinner").style.display = "block";
+  try {
+    await Promise.all([
+      loadStatus(),
+      loadAchievements(),
+      loadChallenges(),
+      loadMotivational(),
+    ]);
+    document.getElementById("last-updated").textContent =
+      "最終更新: " + new Date().toLocaleTimeString("ja-JP");
+  } catch (e) {
+    document.getElementById("last-updated").textContent =
+      "更新失敗: " + e.message + " (APIサーバーが起動しているか確認してください)";
+  } finally {
+    document.getElementById("spinner").style.display = "none";
+  }
+}
+
+// 初回ロード & 5分ごと自動更新
+refresh();
+setInterval(refresh, 5 * 60 * 1000);
+</script>
+</body>
+</html>

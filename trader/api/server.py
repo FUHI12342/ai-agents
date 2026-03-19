@@ -11,6 +11,7 @@ from .routes_control import router as control_router
 from .routes_market import router as market_router
 from .routes_dashboard import router as dashboard_router
 from .routes_risk import router as risk_router
+from .routes_game import router as game_router
 
 app = FastAPI(
     title="AI Multi-Trader API",
@@ -31,6 +32,7 @@ app.include_router(control_router,   prefix="/api/trader", tags=["control"])
 app.include_router(market_router,    prefix="/api/trader", tags=["market"])
 app.include_router(dashboard_router, prefix="/api/trader", tags=["dashboard"])
 app.include_router(risk_router,      prefix="/api/trader", tags=["risk"])
+app.include_router(game_router,      prefix="/api/trader", tags=["game"])
 
 
 @app.get("/api/trader/health")
