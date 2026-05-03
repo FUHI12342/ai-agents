@@ -11,6 +11,47 @@ from .backtest_service import run_backtest
 from .report_explainer import generate_explainer_report
 from .data_loader import load_ohlcv
 
+def compute_risk_info_from_balance(reports_dir: Path, symbol: str) -> dict | None:
+    """live_balance_snapshots_history.csv から drawdown と日次残高を計算する。
+
+    SHANON 由来のメール本文「リスク情報: 取得中...」プレースホルダ問題対応。
+    snapshot 数が 5 未満なら None (履歴不足明示)。
+    """
+    csv_path = reports_dir / "live_balance_snapshots_history.csv"
+    if not csv_path.exists():
+        return None
+    import csv as _csv
+    snapshots: list[float] = []
+    try:
+        with csv_path.open("r", encoding="utf-8") as f:
+            reader = _csv.DictReader(f)
+            for row in reader:
+                # USDT_total 中心 (BTC quote 換算は別途、今は近似)
+                v = float(row.get("USDT_total", 0) or 0)
+                if v > 0:
+                    snapshots.append(v)
+    except (OSError, ValueError, _csv.Error):
+        return None
+    if len(snapshots) < 5:
+        return None
+    peak = snapshots[0]
+    max_dd = 0.0
+    for v in snapshots:
+        if v > peak:
+            peak = v
+        dd = (v - peak) / peak * 100 if peak > 0 else 0
+        if dd < max_dd:
+            max_dd = dd
+    current = snapshots[-1]
+    daily_loss = max(0, current - snapshots[-2]) if len(snapshots) >= 2 else 0
+    return {
+        "max_drawdown_pct": round(max_dd, 2),
+        "daily_loss_remaining": round(current * 0.02),  # 2% 日次許容残額の概算
+        "current_balance": round(current),
+        "snapshot_count": len(snapshots),
+    }
+
+
 def normalize_metrics(result):
     return {
         'return_pct': result.get('return_pct', 0),
@@ -273,11 +314,15 @@ def main():
             strategy_results = {
                 "ma_cross": {"signal": simple_signal, "confidence": simple_conf},
             }
+            # risk_info を balance snapshots から計算 (履歴不足なら None)
+            _reports_dir = Path(__file__).resolve().parent / "reports"
+            risk_info = compute_risk_info_from_balance(_reports_dir, symbol)
             explainer = generate_explainer_report(
                 symbol=symbol,
                 ohlcv_data=ohlcv_tuples,
                 strategy_results=strategy_results,
                 ensemble_result={},
+                risk_info=risk_info,
             )
             explainer_sections.append(explainer.to_text())
         except Exception as e:

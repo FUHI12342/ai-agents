@@ -229,7 +229,11 @@ def generate_explainer_report(
         else:
             risk_text += "。リスクは管理範囲内です"
     else:
-        risk_text = "リスク情報: 取得中..."
+        # 「取得中...」プレースホルダは原因不明感が強いので明示文に変更
+        risk_text = (
+            "リスク情報: 履歴データ不足 (balance snapshots < 5)。"
+            "数日蓄積後に最大損失/日次残額を表示します"
+        )
 
     # Beginner summary
     beginner = _generate_beginner_summary(price_change, rsi, buy_count, sell_count, total)
